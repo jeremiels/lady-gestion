@@ -5,11 +5,14 @@ import {
   controlsOf,
   crossFieldErrors,
   fieldSchema,
+  foldAnswers,
+  formFieldsOf,
   pairErrorsOf,
   splitUnitValue,
   unitNameOf,
   valueOf,
 } from "./post-form.ts";
+import { timeField } from "./categories.ts";
 import type { CustomFieldDef } from "./types.ts";
 
 /**
@@ -309,5 +312,49 @@ describe("crossFieldErrors", () => {
       crossFieldErrors(cures, { date: "2026-06-15", time: "08:30" }),
     ).toEqual({});
     expect(crossFieldErrors(cures, { date: "2026-06-15" })).toEqual({});
+  });
+});
+
+describe("formFieldsOf / foldAnswers — the notification's own time", () => {
+  const cures = BUILT_IN_CATEGORY_ROWS.find((type) => type.key === "cures")!;
+  const reminderOf = (fields: readonly CustomFieldDef[]) =>
+    fields.find((one) => one.role === "reminder")!;
+
+  it("asks for the time inside the notification when the form has no Heure de début", () => {
+    const reminder = reminderOf(formFieldsOf(cures.fields));
+
+    expect(controlsOf(reminder)).toEqual([
+      "reminder",
+      "time",
+      "reminder-offset",
+    ]);
+    expect(reminder.reveals?.[0]?.label).toBe("Heure");
+  });
+
+  it("draws no second time beside an Heure de début row", () => {
+    const fields = [timeField(), ...cures.fields];
+
+    expect(formFieldsOf(fields)).toBe(fields);
+  });
+
+  it("writes the time to its own answer and keeps the delay as the notification's", () => {
+    const answers = foldAnswers(cures, {
+      date: "2026-06-15",
+      reminder: true,
+      time: "08:30",
+      "reminder-offset": "1h",
+    });
+
+    expect(answers).toMatchObject({ reminder: "1h", time: "08:30" });
+  });
+
+  it("has no time while the notification is unticked", () => {
+    const answers = foldAnswers(cures, {
+      date: "2026-06-15",
+      reminder: false,
+      time: "08:30",
+    });
+
+    expect(answers).toMatchObject({ reminder: null, time: null });
   });
 });

@@ -36,14 +36,15 @@ export class DayCard extends BaseElement {
   @property({ attribute: false }) activity: WorkActivity | null = null;
 
   /**
-   * Whether a `cours` event falls on this day.
+   * The label of a category the strip shows on this day — "Cours",
+   * "Concours" — or `null` for none.
    *
    * Shown in place of `activity` rather than beside it — the line has room
    * for one label, and a lesson day says more than the work session under it
    * would. Just the word, nothing else: no coach, no budget, the same way the
-   * strip only ever names the lesson, never describes it.
+   * strip only ever names the event, never describes it.
    */
-  @property({ type: Boolean }) course = false;
+  @property({ attribute: false }) category: string | null = null;
 
   /** The second of the two styles. Reflected so `:host([today])` can paint it. */
   @property({ type: Boolean, reflect: true }) today = false;
@@ -137,11 +138,10 @@ export class DayCard extends BaseElement {
         </time>
         <p class="day__activity">
           ${
-            this.course
-              ? "Cours"
-              : this.activity === null
-                ? nothing
-                : formatWorkActivity(this.activity)
+            this.category ??
+            (this.activity === null
+              ? nothing
+              : formatWorkActivity(this.activity))
           }
         </p>
       </div>

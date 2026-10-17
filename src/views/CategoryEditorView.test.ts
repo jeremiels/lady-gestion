@@ -117,6 +117,22 @@ describe("category-editor-view", () => {
     expect((await db.categories.get(VETO))?.label).toBe("Véto");
   });
 
+  it("puts a category on the week strip from its switch", async () => {
+    const el = await mount(VETO);
+
+    const strip = editor(el)!.renderRoot.querySelector<AppSwitch>(
+      'app-switch[label="Récap de la semaine"]',
+    )!;
+    expect(strip.checked).toBe(false);
+    strip.renderRoot.querySelector("input")!.click();
+    await settled(strip);
+    await settled(el);
+    el.querySelector<HTMLButtonElement>(".category-editor-view__save")!.click();
+    await flush(el);
+
+    expect((await db.categories.get(VETO))?.inWeekStrip).toBe(true);
+  });
+
   it("asks before leaving with changes, and not without", async () => {
     const el = await mount(VETO);
     const back = el.querySelector<HTMLButtonElement>(

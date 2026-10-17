@@ -40,7 +40,8 @@ type DraftOption = { key: number; value: string | null; label: string };
  * @fires field-change - `{ fields }`, the whole form with this field as
  * edited: switching a link on takes it from the field that had it.
  * @fires field-remove - `{ id }`, once the removal is confirmed.
- * @fires sheet-close - From the inner `app-bottom-sheet`, on dismissal.
+ * @fires sheet-close - From the inner `app-bottom-sheet`, on dismissal; and
+ * from Annuler, when the sheet was opened only to ask about a removal.
  */
 @customElement("field-sheet")
 export class FieldSheet extends BaseElement {
@@ -54,6 +55,11 @@ export class FieldSheet extends BaseElement {
     Category,
     "key" | "tracksWork"
   > = { key: "", tracksWork: false };
+  /**
+   * Opened from a row's trash: straight to "Retirer le champ ?", and Annuler
+   * closes the sheet rather than going back to a form she never opened.
+   */
+  @property({ type: Boolean }) removing = false;
 
   @state() private options: DraftOption[] = [];
   @state() private errors: Record<string, string> = {};
@@ -207,12 +213,15 @@ export class FieldSheet extends BaseElement {
     if ((changed.has("open") || changed.has("field")) && this.open) {
       if (changed.has("open")) this.#openCount += 1;
       this.errors = {};
-      this.removal = null;
+      // Blank rather than `null` while the count loads, so the form does not
+      // flash before the question.
+      this.removal = this.removing ? "" : null;
       this.options = (this.field?.options ?? []).map((option) => ({
         key: ++this.#optionKey,
         value: option.value,
         label: option.label,
       }));
+      if (this.removing) void this.#askRemoval();
     }
   }
 
@@ -293,7 +302,8 @@ export class FieldSheet extends BaseElement {
           class="button button--quiet pressable"
           type="button"
           @click=${() => {
-            this.removal = null;
+            if (this.removing) this.#emit("sheet-close", undefined);
+            else this.removal = null;
           }}
         >
           Annuler
@@ -325,10 +335,7 @@ export class FieldSheet extends BaseElement {
       role === undefined
         ? undefined
         : this.fields.find((one) => one.role === role && one.id !== field.id);
-    const removable = !isProtectedField(
-      { ...this.category, fields: this.fields },
-      field,
-    );
+    const removable = !isProtectedField(this.category, field);
 
     return html`
       <form novalidate @submit=${this.#onSubmit}>

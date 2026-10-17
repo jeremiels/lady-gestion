@@ -324,7 +324,8 @@ vite.config.ts            # plugins: the icon sprite, then the service worker em
 ```
 src/data/
   index.ts             # public surface: initData(), repos, LiveQuery, backup
-  db.ts                # Dexie subclass + SCHEMA_VERSION (16), current stores only
+  db.ts                # Dexie subclass + SCHEMA_VERSION (17), current stores only
+  migrations.ts        # the v16 → v17 row step, run by the upgrade and checkBackup
   types.ts             # BaseRecord, Horse, Post, StoredDocument, RationItem
   record.ts owner.ts   # createRecord/touch/softDelete; ownerId resolution
   ids.ts dates.ts money.ts
@@ -467,9 +468,12 @@ src/data/
   (`icalendar.ts`) returns the seven days of a week as a _tuple_, so a caller
   reading the first and last day for a range query needs no `!` under
   `noUncheckedIndexedAccess` — `monthGrid` builds its rows from the same helper.
-  `workActivityByDate` (`posts.ts`) buckets `travail` rows into one activity per
-  day, skipping cancelled ones and keeping the day's first session (all-day
+  `workSessionByDate` (`posts.ts`) buckets the work type's rows into one session
+  per day, skipping cancelled ones and keeping the day's first session (all-day
   before timed), so a cell's height never depends on how much the horse did.
+  `weekCategoryByDate` names the day of any other category flagged
+  `inWeekStrip` (Cours, Concours), shown in place of the activity. Both read
+  only the categories that flag puts on the strip.
 - **`icalendar.ts` is the one place that speaks RFC 5545**, the format
   Google/Apple/Outlook calendars exchange. It maps a `Post` onto a
   `VEVENT`-shaped `CalendarEvent` (`DTSTART` as a `DATE` when `time` is

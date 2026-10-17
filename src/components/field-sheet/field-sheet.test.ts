@@ -6,7 +6,11 @@ import type { CustomFieldDef } from "../../data/types.ts";
 import type { AppInput } from "../app-input/app-input.ts";
 import { fixture, settled } from "../__tests__/fixture.ts";
 import "./field-sheet.ts";
-import type { FieldChangeDetail, FieldSheet } from "./field-sheet.ts";
+import type {
+  FieldChangeDetail,
+  FieldRemoveDetail,
+  FieldSheet,
+} from "./field-sheet.ts";
 
 beforeEach(resetDb);
 
@@ -77,5 +81,61 @@ describe("field-sheet", () => {
     const { el } = await mount(FIELDS.find((field) => field.id === "date")!);
 
     expect(el.renderRoot.querySelector(".remove")).toBeNull();
+  });
+});
+
+describe("field-sheet — opened from a row's trash", () => {
+  const mountRemoving = async () => {
+    const el = await fixture<FieldSheet>(
+      html`<field-sheet
+        .open=${true}
+        .removing=${true}
+        .field=${MONEY}
+        .fields=${FIELDS}
+      ></field-sheet>`,
+    );
+    // The count of posts holding a value is read before the question shows.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settled(el);
+    const events: string[] = [];
+    el.addEventListener("sheet-close", () => events.push("close"));
+    el.addEventListener("field-remove", (event) =>
+      events.push(
+        `remove:${(event as CustomEvent<FieldRemoveDetail>).detail.id}`,
+      ),
+    );
+    return { el, events };
+  };
+
+  const button = (el: FieldSheet, text: string) =>
+    [
+      ...el.renderRoot.querySelectorAll<HTMLButtonElement>(".footer button"),
+    ].find((one) => one.textContent?.trim() === text)!;
+
+  it("asks straight away, without the form", async () => {
+    const { el } = await mountRemoving();
+
+    expect(el.renderRoot.querySelector("form")).toBeNull();
+    expect(el.renderRoot.querySelector(".removal")?.textContent).toBe(
+      "« Montant » sera retiré du formulaire.",
+    );
+  });
+
+  it("closes on Annuler rather than opening the form", async () => {
+    const { el, events } = await mountRemoving();
+
+    button(el, "Annuler").click();
+    await settled(el);
+
+    expect(events).toEqual(["close"]);
+    expect(el.renderRoot.querySelector("form")).toBeNull();
+  });
+
+  it("removes the field on Retirer", async () => {
+    const { el, events } = await mountRemoving();
+
+    button(el, "Retirer").click();
+
+    expect(events).toEqual([`remove:${MONEY.id}`]);
   });
 });

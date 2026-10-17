@@ -2,12 +2,12 @@ import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import {
   activeHorseQuery,
-  courseDatesThisWeek,
   postsRepo,
   categoriesRepo,
   formatDayLong,
   formatWorkActivity,
   LiveQuery,
+  weekCategoryByDate,
   weekGrid,
   workSessionByDate,
   type IsoDate,
@@ -65,10 +65,16 @@ export class WeekStrip extends BaseElement {
     categoriesRepo.listEnabled(),
   );
 
-  /** The type the day sheet writes to — the one type flagged `tracksWork`. */
+  /**
+   * The type the day sheet writes to — the one type flagged `tracksWork`, as
+   * long as the strip shows it (`inWeekStrip`): a tap edits what the strip
+   * shows, and nothing else.
+   */
   get #workType(): ResolvedCategory | null {
     return (
-      (this.#categories.value ?? []).find((type) => type.tracksWork) ?? null
+      (this.#categories.value ?? []).find(
+        (type) => type.tracksWork && type.inWeekStrip,
+      ) ?? null
     );
   }
 
@@ -129,8 +135,9 @@ export class WeekStrip extends BaseElement {
 
   #open = (date: IsoDate) => async () => {
     // No work type to record against once the catalogue has settled: `travail`
-    // is switched off in Personnaliser › Catégories, so there is nothing for
-    // the sheet to write. Before it settles, open as always.
+    // is switched off in Personnaliser › Catégories, or kept off the strip, so
+    // there is nothing for the sheet to write. Before it settles, open as
+    // always.
     if (this.#categories.value !== undefined && !this.#workType) return;
 
     // Loaded on the first tap rather than imported with the strip: the sheet
@@ -156,14 +163,11 @@ export class WeekStrip extends BaseElement {
   #dayLabel(
     date: IsoDate,
     isToday: boolean,
-    course: boolean,
+    category: string | null,
     activity: WorkActivity | null,
   ): string {
-    const what = course
-      ? "Cours"
-      : activity === null
-        ? "aucune"
-        : formatWorkActivity(activity);
+    const what =
+      category ?? (activity === null ? "aucune" : formatWorkActivity(activity));
     return `Activité du ${formatDayLong(date)}${isToday ? ", aujourd’hui" : ""} : ${what}`;
   }
 
@@ -176,7 +180,10 @@ export class WeekStrip extends BaseElement {
       this.#week.value ?? [],
       this.#categories.value ?? [],
     );
-    const courseDates = courseDatesThisWeek(this.#week.value ?? []);
+    const categories = weekCategoryByDate(
+      this.#week.value ?? [],
+      this.#categories.value ?? [],
+    );
     const { selected, sheetOpen } = this;
 
     return html`
@@ -195,7 +202,7 @@ export class WeekStrip extends BaseElement {
                 aria-label=${this.#dayLabel(
                   date,
                   date === today,
-                  courseDates.has(date),
+                  categories.get(date) ?? null,
                   sessions.get(date)?.activity ?? null,
                 )}
                 @click=${this.#open(date)}
@@ -203,7 +210,7 @@ export class WeekStrip extends BaseElement {
                 <day-card
                   .date=${date}
                   .activity=${sessions.get(date)?.activity ?? null}
-                  ?course=${courseDates.has(date)}
+                  .category=${categories.get(date) ?? null}
                   ?today=${date === today}
                 ></day-card>
               </button>

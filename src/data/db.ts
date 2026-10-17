@@ -1,4 +1,5 @@
 import Dexie, { liveQuery, type Table } from "dexie";
+import { categoryRowToV17 } from "./migrations.ts";
 import type {
   ActivityItem,
   DocumentBlob,
@@ -23,14 +24,15 @@ import type {
 
 /**
  * Bumped whenever the shape of a table changes. Written into backup files,
- * and a restore reads a file at this version only (`checkBackup`).
+ * and a restore reads a file at this version or the one before
+ * (`checkBackup`).
  *
- * Only this version is declared, with no `upgrade()`: every install in use is
- * on it. Bumping it means writing the upgrade for devices on the version
- * before, and a way to read that version's backup files — without one, the
- * backups already in her Drive stop restoring.
+ * Only this version is declared, with the one `upgrade()` that brings a v16
+ * device up to it — her phone. Bumping it means writing the upgrade for
+ * devices on the version before, and a way to read that version's backup
+ * files — without one, the backups already in her Drive stop restoring.
  */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 /**
  * Only indexed fields are listed here — Dexie stores the whole object
@@ -88,7 +90,17 @@ export class LadyGestionDb extends Dexie {
 
   constructor() {
     super("lady-gestion");
-    this.version(SCHEMA_VERSION).stores(STORES);
+    // The stores are v16's; only the category rows change (`migrations.ts`).
+    this.version(SCHEMA_VERSION)
+      .stores(STORES)
+      .upgrade((tx) =>
+        tx
+          .table("categories")
+          .toCollection()
+          .modify((row: Record<string, unknown>, ref) => {
+            ref.value = categoryRowToV17(row);
+          }),
+      );
   }
 }
 

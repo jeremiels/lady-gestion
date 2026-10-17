@@ -10,7 +10,7 @@ import {
   time,
   type FormSchema,
 } from "./forms.ts";
-import { fieldWithRole } from "./categories.ts";
+import { BASE_FIELD_IDS, fieldWithRole, timeField } from "./categories.ts";
 import { endDateErrors, reminderTimeErrors } from "./posts.ts";
 import type { Category, CustomFieldDef } from "./types.ts";
 
@@ -24,10 +24,11 @@ import type { Category, CustomFieldDef } from "./types.ts";
  * real browser. `post-sheet.ts` renders the controls these describe; nothing
  * here touches the DOM.
  *
- * Everything below reads `control` and the modifiers beside it, never a field
- * id or a semantic kind. That is the whole point: a type can declare an input
- * this module has never been told about, and it is parsed, folded and stored
- * like any other.
+ * Everything below reads `control` and the modifiers beside it, never a
+ * semantic kind — and of the ids, only the base rows' (`BASE_FIELD_IDS`),
+ * which land on a column of their own. That is the whole point: a type can
+ * declare an input this module has never been told about, and it is parsed,
+ * folded and stored like any other.
  */
 
 /** The unit control's name, derived so no caller spells it. */
@@ -38,13 +39,41 @@ export const unitNameOf = (field: CustomFieldDef): string => `${field.id}-unit`;
  *
  * A field is usually one control. Two modifiers add a second: `units` puts a
  * unit picker beside the value, and `reveals` hangs further fields off a
- * checkbox. Both still store a single scalar under the parent's own id.
+ * checkbox. Both still store a single scalar under the parent's own id — but
+ * for a revealed base row, which lands on its column (`foldAnswers`).
  */
 export const controlsOf = (field: CustomFieldDef): string[] => [
   field.id,
   ...(field.units ? [unitNameOf(field)] : []),
   ...(field.reveals ?? []).flatMap(controlsOf),
 ];
+
+/**
+ * The fields a category's form draws: its own `fields`, with an Heure inside
+ * the notification block when the form has no Heure de début row. A reminder
+ * counts back from the record's time, and a form that does not otherwise ask
+ * for one asks there — so the time only exists while a notification does.
+ * With an Heure de début row, the notification counts back from that one and
+ * draws no second time.
+ */
+export const formFieldsOf = (
+  fields: readonly CustomFieldDef[],
+): readonly CustomFieldDef[] =>
+  fields.some((field) => field.id === "time")
+    ? fields
+    : fields.map((field) =>
+        field.role === "reminder"
+          ? {
+              ...field,
+              reveals: [
+                // Marked like the delay beside it: once the box is ticked,
+                // `reminderTimeErrors` refuses the form without it.
+                { ...timeField(), label: "Heure", required: true },
+                ...(field.reveals ?? []),
+              ],
+            }
+          : field,
+      );
 
 /** The parser for one control, from its `control` and `required`. */
 const parserOf = (field: CustomFieldDef) => {
@@ -120,6 +149,9 @@ export const valueOf = (
   if (field.reveals?.length) {
     if (raw !== true) return null;
     for (const child of field.reveals) {
+      // A revealed Heure lands on the record's time column (`foldAnswers`),
+      // not in the checkbox's own scalar.
+      if (BASE_FIELD_IDS.has(child.id)) continue;
       const value = valueOf(child, values);
       if (value !== null && value !== "") return value;
     }
@@ -208,7 +240,7 @@ export const readCategoryForm = (
 ): CategoryFormResult => {
   const result = readForm(source, {
     type: oneOf(categoryKeys, { required: true }),
-    ...Object.assign({}, ...fields.map(fieldSchema)),
+    ...Object.assign({}, ...formFieldsOf(fields).map(fieldSchema)),
   } as FormSchema);
 
   if (!result.ok) {
@@ -254,13 +286,22 @@ export const crossFieldErrors = (
  *
  * Driven by `fields`, so a control the form drew for a type that is no longer
  * selected cannot contribute, and a field the type declares always does — as
- * `null` when it was left blank.
+ * `null` when it was left blank. A base row a checkbox reveals — the
+ * notification's Heure — is answered under its own id like a top-level one,
+ * `null` while the box is unticked.
  */
 export const foldAnswers = (
   type: Category,
   values: CategoryFormValues,
 ): Record<string, string | number | boolean | null> => {
   const answers: Record<string, string | number | boolean | null> = {};
-  for (const field of type.fields) answers[field.id] = valueOf(field, values);
+  for (const field of formFieldsOf(type.fields)) {
+    answers[field.id] = valueOf(field, values);
+    for (const child of field.reveals ?? []) {
+      if (!BASE_FIELD_IDS.has(child.id)) continue;
+      answers[child.id] =
+        values[field.id] === true ? valueOf(child, values) : null;
+    }
+  }
   return answers;
 };

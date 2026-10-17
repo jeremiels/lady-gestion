@@ -12,20 +12,23 @@ import "../app-icon/app-icon.ts";
 import "../app-switch/app-switch.ts";
 
 export type CategoryToggleDetail = { id: string; enabled: boolean };
+export type CategoryDeleteDetail = { id: string };
 
 /**
  * The Catégories tab of Personnaliser mon interface: every category, one row
- * each — its label, a switch, and a pencil opening it in the form builder —
- * under "Nouvelle catégorie".
+ * each — its label, a switch, a pencil opening it in the form builder and a
+ * trash — under "Nouvelle catégorie".
  *
  * Flat on purpose, children listed at the same level as their parent: a
  * parent's switch does not reach its children, so a tree would suggest a
  * cascade that does not exist. Switching one off hides it, and every post
  * filed under it, from the whole UI; nothing is deleted.
  *
- * Presentational — the owning view holds the catalogue and writes the flag.
+ * Presentational — the owning view holds the catalogue, writes the flag and
+ * asks before a deletion.
  *
  * @fires category-toggle - `{ id, enabled }`.
+ * @fires category-delete - `{ id }`, a row's trash was tapped.
  */
 @customElement("customize-categories")
 export class CustomizeCategories extends BaseElement {
@@ -36,7 +39,7 @@ export class CustomizeCategories extends BaseElement {
     customizeFormStyles,
     css`
       .item {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
       }
 
       .new {
@@ -50,7 +53,8 @@ export class CustomizeCategories extends BaseElement {
         text-decoration: none;
       }
 
-      .edit {
+      .edit,
+      .delete {
         display: grid;
         place-items: center;
         width: 2.25rem;
@@ -59,13 +63,23 @@ export class CustomizeCategories extends BaseElement {
         color: var(--color-brown-dark);
       }
 
+      .delete {
+        appearance: none;
+        padding: 0;
+        border: none;
+        background: none;
+        cursor: pointer;
+      }
+
       .new:focus-visible,
-      .edit:focus-visible {
+      .edit:focus-visible,
+      .delete:focus-visible {
         outline: var(--focus-ring);
         outline-offset: var(--focus-ring-offset);
       }
 
-      .edit app-icon {
+      .edit app-icon,
+      .delete app-icon {
         --icon-size: 1rem;
 
         padding: 0;
@@ -83,6 +97,16 @@ export class CustomizeCategories extends BaseElement {
       }),
     );
   };
+
+  #onDelete(id: string) {
+    this.dispatchEvent(
+      new CustomEvent<CategoryDeleteDetail>("category-delete", {
+        detail: { id },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
 
   render() {
     return html`
@@ -108,6 +132,14 @@ export class CustomizeCategories extends BaseElement {
                 >
                   <app-icon icon="pen"></app-icon>
                 </a>
+                <button
+                  class="delete pressable pressable--small"
+                  type="button"
+                  aria-label=${`Supprimer « ${category.label} »`}
+                  @click=${() => this.#onDelete(category.id)}
+                >
+                  <app-icon icon="trash"></app-icon>
+                </button>
               </li>
             `,
           )}

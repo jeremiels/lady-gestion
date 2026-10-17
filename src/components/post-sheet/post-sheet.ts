@@ -9,6 +9,7 @@ import {
   readCategoryForm,
   crossFieldErrors,
   foldAnswers,
+  formFieldsOf,
   unitNameOf,
   LiveQuery,
   type WorkActivity,
@@ -748,10 +749,11 @@ export class PostSheet extends BaseElement {
               /* The whole form, in the order the type's own `fields` array lists
                it. Nothing else is drawn: Nom, Date and Note are rows in that
                array like any other, which is what lets a type state its entire
-               form in one place. */
+               form in one place — save the notification's Heure, which
+               formFieldsOf adds when the form has no Heure de début row. */
               type
                 ? repeat(
-                    type.fields,
+                    formFieldsOf(type.fields),
                     (field) => field.id,
                     (field) => this.#renderField(field),
                   )

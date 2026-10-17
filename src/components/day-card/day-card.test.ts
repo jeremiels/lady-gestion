@@ -30,6 +30,18 @@ describe("day-card", () => {
     expect(textOf(el, ".day__activity")).toBe("Longe");
   });
 
+  it("shows a category's label in place of the session", async () => {
+    const el = await fixture<DayCard>(
+      html`<day-card
+        .date=${MONDAY}
+        .activity=${"longe"}
+        .category=${"Concours"}
+      ></day-card>`,
+    );
+
+    expect(textOf(el, ".day__activity")).toBe("Concours");
+  });
+
   it("carries the machine-readable date, whatever the display format", async () => {
     const el = await mount(null);
 

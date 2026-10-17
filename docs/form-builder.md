@@ -25,7 +25,7 @@ What shipped, and where it differs from the design below:
   card now read `amountOf`/`counterpartyOf`.
 - **The editor** is a page, `/profile/interface/categories/<id>` (or `…/new`),
   reached from each row of Personnaliser › Catégories: Apparence (nom, catégorie
-  parente, icône, couleur), Dans l’application (two switches), Champs du
+  parente, icône, couleur), Dans l’application (three switches), Champs du
   formulaire — one row per field with a drag handle, each opened in
   `field-sheet` (nom, obligatoire, choix, valeur par défaut, lien), added from
   `field-kind-sheet`. A draft until Enregistrer; leaving with changes asks.
@@ -35,7 +35,19 @@ What shipped, and where it differs from the design below:
   posts (an edit carries them over), and the detail card now shows every filled
   field, in form order (`postInfoRows`).
 - A category can be deleted only while no post is filed under it; otherwise the
-  switch hides it.
+  switch hides it. The trash on each row of the Catégories tab asks first, and
+  offers Désactiver instead when posts are filed under it.
+- A field leaves the form from the trash on its row, or from its sheet; only
+  Date, Nom and Travail's activity cannot (`isProtectedField`). A notification
+  needs no Heure de début beside it: without that row, ticking it asks for the
+  time inside the block (`formFieldsOf`, `post-form.ts`), still stored in
+  `Post.time`.
+- The week strip on the Accueil shows what a category flag says
+  (`inWeekStrip`, the switch « Récap de la semaine »): the work type by its
+  activity, any other by its label. Schema v17 set it on installed devices and
+  on v16 backup files: on for Travail, Cours and Concours. The same step took
+  Heure de début off Cures and Traitement, whose notification asks for its own
+  time.
 
 Not done: a preview of the form from the builder, editing the follow-up and
 notification blocks' own choices, free units, reordering categories.

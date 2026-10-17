@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { SCHEMA_VERSION } from "../db.ts";
-import type { Post } from "../types.ts";
+import { timeField } from "../categories.ts";
+import type { Category, Post } from "../types.ts";
 import { checkBackup } from "./validate.ts";
-import { horse, post, ration, snapshot } from "./snapshot.fixtures.ts";
+import {
+  categoryRows,
+  horse,
+  post,
+  ration,
+  snapshot,
+  STAMP,
+} from "./snapshot.fixtures.ts";
 
 /**
  * `checkBackup`: which files the restore refuses, before it asks anything.
@@ -49,10 +57,39 @@ describe("checkBackup — the envelope", () => {
     ).toThrow(/version plus récente/);
   });
 
-  it("rejects a backup written by an older build", () => {
+  it("rejects a backup written two versions back", () => {
     expect(() =>
-      checkBackup(snapshot({ schemaVersion: SCHEMA_VERSION - 1 })),
+      checkBackup(snapshot({ schemaVersion: SCHEMA_VERSION - 2 })),
     ).toThrow(/version trop ancienne/);
+  });
+
+  it("reads a v16 file, its categories brought up to v17", () => {
+    // A v16 row has no `inWeekStrip` at all, and Cures had an Heure de début.
+    const v16Rows = categoryRows.map(({ inWeekStrip: _inWeekStrip, ...row }) =>
+      row.key === "cures"
+        ? { ...row, fields: [timeField(), ...row.fields] }
+        : row,
+    ) as Category[];
+
+    const backup = checkBackup(
+      snapshot({ schemaVersion: 16, tables: { categories: v16Rows } }),
+    );
+
+    expect(backup.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(
+      backup.tables.categories
+        .filter((row) => row.inWeekStrip)
+        .map((row) => row.key)
+        .sort(),
+    ).toEqual(["concours", "cours", "travail"]);
+    expect(
+      backup.tables.categories
+        .find((row) => row.key === "cures")
+        ?.fields.some((field) => field.id === "time"),
+    ).toBe(false);
+    expect(
+      backup.tables.categories.every((row) => row.updatedAt === STAMP),
+    ).toBe(true);
   });
 });
 

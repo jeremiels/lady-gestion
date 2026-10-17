@@ -53,4 +53,10 @@
     font-weight: 500;
     color: var(--color-danger);
   }
+
+  /* A dialog that only tells — a category that cannot be deleted — has one
+     button, across the whole footer. */
+  .customize-view .confirm-dialog__button:only-child {
+    grid-column: 1 / -1;
+  }
 }

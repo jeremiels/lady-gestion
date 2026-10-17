@@ -25,6 +25,7 @@ import { iconStyle } from "../app-icon/app-icon.ts";
 import type { AppSelectOption } from "../app-select/app-select.ts";
 import type {
   FieldOpenDetail,
+  FieldRemoveRequestDetail,
   FieldsReorderDetail,
 } from "../category-fields/category-fields.ts";
 import type {
@@ -84,6 +85,8 @@ export class CategoryEditor extends BaseElement {
   @property({ attribute: false }) errors: Record<string, string> = {};
 
   @state() private openFieldId: string | null = null;
+  /** The field sheet was opened from a row's trash, only to ask. */
+  @state() private removingField = false;
   @state() private kindsOpen = false;
   @state() private iconsOpen = false;
 
@@ -262,6 +265,11 @@ export class CategoryEditor extends BaseElement {
     );
   };
 
+  #closeField = () => {
+    this.openFieldId = null;
+    this.removingField = false;
+  };
+
   #onKindPick = (event: CustomEvent<KindPickDetail>) => {
     if (!this.draft) return;
     const { fields, added } = addField(this.draft.fields, event.detail.kind);
@@ -284,9 +292,16 @@ export class CategoryEditor extends BaseElement {
         <h2 class="title">Champs du formulaire</h2>
         <category-fields
           .fields=${draft.fields}
+          .category=${{ tracksWork: draft.tracksWork }}
           .errors=${this.errors}
           @field-open=${(event: CustomEvent<FieldOpenDetail>) => {
             this.openFieldId = event.detail.id;
+          }}
+          @field-remove-request=${(
+            event: CustomEvent<FieldRemoveRequestDetail>,
+          ) => {
+            this.openFieldId = event.detail.id;
+            this.removingField = true;
           }}
           @fields-reorder=${(event: CustomEvent<FieldsReorderDetail>) =>
             this.#setFields(
@@ -320,17 +335,16 @@ export class CategoryEditor extends BaseElement {
           key: this.category?.key ?? "",
           tracksWork: draft.tracksWork,
         }}
+        .removing=${this.removingField}
         @field-change=${(event: CustomEvent<FieldChangeDetail>) => {
-          this.openFieldId = null;
+          this.#closeField();
           this.#setFields(event.detail.fields);
         }}
         @field-remove=${(event: CustomEvent<FieldRemoveDetail>) => {
-          this.openFieldId = null;
+          this.#closeField();
           this.#setFields(removeField(draft.fields, event.detail.id));
         }}
-        @sheet-close=${() => {
-          this.openFieldId = null;
-        }}
+        @sheet-close=${this.#closeField}
       ></field-sheet>
       <icon-picker-sheet
         .open=${this.iconsOpen}
@@ -458,6 +472,17 @@ export class CategoryEditor extends BaseElement {
             ></app-switch>
             <p class="note">
               Ses évènements à venir s’affichent sur l’Accueil.
+            </p>
+          </div>
+          <div class="row">
+            <app-switch
+              label="Récap de la semaine"
+              .checked=${live(draft.inWeekStrip)}
+              @switch-change=${(event: CustomEvent<{ checked: boolean }>) =>
+                this.#change({ inWeekStrip: event.detail.checked })}
+            ></app-switch>
+            <p class="note">
+              Ses évènements s’affichent dans la semaine, en haut de l’Accueil.
             </p>
           </div>
           <div class="row">

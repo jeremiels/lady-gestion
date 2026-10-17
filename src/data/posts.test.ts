@@ -7,7 +7,6 @@ import {
   formatWorkActivity,
   isFollowUpInterval,
   matchActivity,
-  courseDatesThisWeek,
   courseEndDate,
   courseLastDay,
   coursePhase,
@@ -21,6 +20,7 @@ import {
   reminderTimeErrors,
   sessionHasDetails,
   statusForDate,
+  weekCategoryByDate,
   workSessionByDate,
 } from "./posts.ts";
 import { FOLLOW_UP_OPTIONS, REMINDER_OPTIONS } from "./categories.ts";
@@ -129,6 +129,19 @@ describe("formatFollowUpInterval", () => {
 });
 
 describe("workSessionByDate", () => {
+  it("draws nothing for a work type kept off the strip", () => {
+    const types = TYPES.map((type) =>
+      type.tracksWork ? { ...type, inWeekStrip: false } : type,
+    );
+    const session = makePost({
+      categoryKey: "travail",
+      date: "2026-08-10",
+      customFields: { activity: "longe" },
+    });
+
+    expect(workSessionByDate([session], types).size).toBe(0);
+  });
+
   it("answers with the row, not just its activity", () => {
     const session = makePost({
       id: "a",
@@ -165,27 +178,97 @@ describe("workSessionByDate", () => {
   });
 });
 
-describe("courseDatesThisWeek", () => {
-  it("names the day of a cours event, and no other event’s", () => {
-    const dates = courseDatesThisWeek([
-      makePost({ id: "lesson", categoryKey: "cours", date: "2026-08-10" }),
-      makePost({ id: "care", categoryKey: "veto", date: "2026-08-11" }),
-    ]);
+describe("weekCategoryByDate", () => {
+  it("names the day of a lesson or a competition by its category, and no other event’s", () => {
+    const labels = weekCategoryByDate(
+      [
+        makePost({ id: "lesson", categoryKey: "cours", date: "2026-08-10" }),
+        makePost({ id: "show", categoryKey: "concours", date: "2026-08-12" }),
+        makePost({ id: "care", categoryKey: "veto", date: "2026-08-11" }),
+      ],
+      TYPES,
+    );
 
-    expect(dates).toEqual(new Set(["2026-08-10"]));
+    expect(labels).toEqual(
+      new Map([
+        ["2026-08-10", "Cours"],
+        ["2026-08-12", "Concours"],
+      ]),
+    );
+  });
+
+  it("follows the category's switch, not its slug", () => {
+    const types = TYPES.map((type) =>
+      type.key === "cours"
+        ? { ...type, inWeekStrip: false }
+        : type.key === "veto"
+          ? { ...type, label: "Véto", inWeekStrip: true }
+          : type,
+    );
+
+    const labels = weekCategoryByDate(
+      [
+        makePost({ id: "lesson", categoryKey: "cours", date: "2026-08-10" }),
+        makePost({ id: "care", categoryKey: "veto", date: "2026-08-11" }),
+      ],
+      types,
+    );
+
+    expect(labels).toEqual(new Map([["2026-08-11", "Véto"]]));
+  });
+
+  it("leaves the work type to workSessionByDate", () => {
+    const labels = weekCategoryByDate(
+      [
+        makePost({
+          id: "work",
+          categoryKey: "travail",
+          date: "2026-08-10",
+          customFields: { activity: "longe" },
+        }),
+      ],
+      TYPES,
+    );
+
+    expect(labels.size).toBe(0);
+  });
+
+  it("names the day's first event when two fall on it", () => {
+    const labels = weekCategoryByDate(
+      [
+        makePost({
+          id: "show",
+          categoryKey: "concours",
+          date: "2026-08-10",
+          time: "14:00",
+        }),
+        makePost({
+          id: "lesson",
+          categoryKey: "cours",
+          date: "2026-08-10",
+          time: "09:00",
+        }),
+      ],
+      TYPES,
+    );
+
+    expect(labels.get("2026-08-10")).toBe("Cours");
   });
 
   it("skips a cancelled lesson — it did not happen", () => {
-    const dates = courseDatesThisWeek([
-      makePost({
-        id: "lesson",
-        categoryKey: "cours",
-        date: "2026-08-10",
-        status: "cancelled",
-      }),
-    ]);
+    const labels = weekCategoryByDate(
+      [
+        makePost({
+          id: "lesson",
+          categoryKey: "cours",
+          date: "2026-08-10",
+          status: "cancelled",
+        }),
+      ],
+      TYPES,
+    );
 
-    expect(dates.size).toBe(0);
+    expect(labels.size).toBe(0);
   });
 });
 

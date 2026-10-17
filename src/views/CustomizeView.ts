@@ -17,20 +17,26 @@ import {
   LiveQuery,
   activeHorseQuery,
   categoriesRepo,
+  categoriesService,
   errorMessage,
   horsesRepo,
   horsesService,
   metaRepo,
+  postsRepo,
   profileRepo,
   rationsRepo,
   rationsService,
   readForm,
   text,
+  type ResolvedCategory,
 } from "../data/index.ts";
 import { displayProfile } from "../data/account.ts";
 import type { RationItem } from "../data/types.ts";
 import { backupToDrive } from "../drive/backup.ts";
-import type { CategoryToggleDetail } from "../components/customize-categories/customize-categories.ts";
+import type {
+  CategoryDeleteDetail,
+  CategoryToggleDetail,
+} from "../components/customize-categories/customize-categories.ts";
 import {
   HORSE_COVER_FIELD,
   type HorseFieldErrors,
@@ -97,6 +103,16 @@ export class CustomizeView extends LightElement {
   @state() private rationEditErrors: RationAddErrors = {};
   /** The line waiting on the delete confirmation, or `null` when it is closed. */
   @state() private rationToDelete: RationItem | null = null;
+  @state() private categoryDeleteOpen = false;
+  /**
+   * The category the delete dialog was last opened on, with how many posts
+   * are filed under it — which decides what the dialog offers. Kept after
+   * closing so the dialog does not change while it animates out.
+   */
+  @state() private categoryToDelete: {
+    category: ResolvedCategory;
+    posts: number;
+  } | null = null;
   /** The last write that failed, in the panel's alert region; `''` when none. */
   @state() private actionError = "";
   /** Set while "Ajouter un produit" is saving, so a second tap adds nothing. */
@@ -158,6 +174,50 @@ export class CustomizeView extends LightElement {
     // new array, and its `live()` binding puts the switch back where the
     // database says it is.
     if (saved === FAILED) this.#categories.refresh();
+  };
+
+  #onCategoryDelete = async (event: CustomEvent<CategoryDeleteDetail>) => {
+    const category = this.#categories.value?.find(
+      (type) => type.id === event.detail.id,
+    );
+    if (!category) return;
+    const posts = await this.#write("Suppression impossible.", () =>
+      postsRepo.countByCategory(category.key),
+    );
+    if (posts === FAILED) return;
+    this.categoryToDelete = { category, posts };
+    this.categoryDeleteOpen = true;
+  };
+
+  #closeCategoryDelete = () => {
+    this.categoryDeleteOpen = false;
+  };
+
+  /**
+   * Deletes a category no post is filed under; switches off one that has
+   * posts, which hides it and them without erasing anything — the dialog only
+   * offers that much. `deleteCategory` checks again, in its own transaction,
+   * for a post filed since the dialog opened.
+   */
+  #confirmCategoryDelete = async () => {
+    const target = this.categoryToDelete;
+    this.categoryDeleteOpen = false;
+    if (!target) return;
+    const { category, posts } = target;
+
+    if (posts > 0) {
+      await this.#write("Modification impossible.", () =>
+        categoriesRepo.setEnabled(category.id, false),
+      );
+      return;
+    }
+    const deleted = await this.#write("Suppression impossible.", () =>
+      categoriesService.deleteCategory(category.id),
+    );
+    if (deleted === false) {
+      this.actionError =
+        "Des évènements utilisent cette catégorie : elle ne peut plus être supprimée.";
+    }
   };
 
   #onProfileSubmit = async (event: CustomEvent<ProfileSubmitDetail>) => {
@@ -335,10 +395,7 @@ export class CustomizeView extends LightElement {
       case "ration":
         return this.#renderRation();
       case "categories":
-        return html`<customize-categories
-          .categories=${this.#categories.value ?? []}
-          @category-toggle=${this.#onCategoryToggle}
-        ></customize-categories>`;
+        return this.#renderCategories();
       case "cheval":
         return html`<customize-horse
           .horse=${this.#horse.value ?? null}
@@ -348,6 +405,57 @@ export class CustomizeView extends LightElement {
           @horse-submit=${this.#onHorseSubmit}
         ></customize-horse>`;
     }
+  }
+
+  #renderCategories() {
+    const target = this.categoryToDelete;
+    const open = this.categoryDeleteOpen;
+    const posts = target?.posts ?? 0;
+    const label = target?.category.label ?? "";
+    const filed = `${posts} évènement${posts > 1 ? "s sont rangés" : " est rangé"} dans « ${label} ».`;
+
+    return html`
+      <customize-categories
+        .categories=${this.#categories.value ?? []}
+        @category-toggle=${this.#onCategoryToggle}
+        @category-delete=${this.#onCategoryDelete}
+      ></customize-categories>
+      ${
+        posts === 0
+          ? confirmDialog({
+              heading: "Supprimer la catégorie ?",
+              description: `« ${label} » et son formulaire seront supprimés.`,
+              open,
+              cancel: "Annuler",
+              confirm: "Supprimer",
+              onCancel: this.#closeCategoryDelete,
+              onConfirm: this.#confirmCategoryDelete,
+            })
+          : target?.category.enabled
+            ? confirmDialog({
+                heading: "Impossible de supprimer la catégorie",
+                description: filed,
+                lines: [
+                  "Désactivée, elle est masquée partout avec ses évènements, sans rien effacer.",
+                ],
+                open,
+                cancel: "Annuler",
+                confirm: "Désactiver",
+                onCancel: this.#closeCategoryDelete,
+                onConfirm: this.#confirmCategoryDelete,
+              })
+            : confirmDialog({
+                heading: "Impossible de supprimer la catégorie",
+                description: filed,
+                lines: [
+                  "Elle est déjà désactivée : elle et ses évènements sont masqués partout.",
+                ],
+                open,
+                cancel: "Fermer",
+                onCancel: this.#closeCategoryDelete,
+              })
+      }
+    `;
   }
 
   #renderRation() {

@@ -77,6 +77,7 @@ export const makeCategory = (over: Partial<Category> = {}): Category => ({
   isBuiltIn: true,
   isAppointment: true,
   tracksWork: false,
+  inWeekStrip: false,
   enabled: true,
   order: 0,
   fields: [],

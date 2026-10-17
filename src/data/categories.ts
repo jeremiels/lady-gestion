@@ -155,8 +155,9 @@ export const dateField = () =>
   inputDateField({ id: "date", label: "Date", required: true });
 
 /**
- * Heure de début — the record's `time` column. What a reminder counts back
- * from, so a type that carries `reminderField` carries this too.
+ * Heure de début — the record's `time` column. A reminder counts back from it
+ * when the form has the row; without, the notification block asks for the
+ * time itself (`formFieldsOf`, `post-form.ts`).
  */
 export const timeField = () =>
   inputTimeField({ id: "time", label: "Heure de début" });
@@ -208,7 +209,8 @@ export const followUpField = (label = "Planifier un rendez-vous") =>
 
 /**
  * "Créer une notification", and the delay it reveals while ticked — a push
- * reminder sent that long before the record's date and `timeField`.
+ * reminder sent that long before the record's date and time. The form draws
+ * that time inside the block when it has no Heure de début row.
  */
 export const reminderField = () =>
   inputCheckboxField({
@@ -249,6 +251,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: false,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 0,
     fields: [
@@ -268,6 +271,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: false,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 1,
     fields: [
@@ -288,6 +292,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: false,
     tracksWork: true,
+    inWeekStrip: true,
     enabled: true,
     order: 2,
     fields: [
@@ -311,6 +316,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: false,
     tracksWork: false,
+    inWeekStrip: true,
     enabled: true,
     order: 3,
     fields: [
@@ -334,6 +340,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 4,
     fields: [
@@ -354,6 +361,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 5,
     fields: [
@@ -374,6 +382,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 6,
     fields: [
@@ -398,6 +407,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 7,
     fields: [
@@ -418,6 +428,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: false,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 8,
     fields: [titleField(), dateField(), budgetField(), notesField()],
@@ -434,6 +445,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: false,
     tracksWork: false,
+    inWeekStrip: true,
     enabled: true,
     order: 9,
     fields: [
@@ -468,6 +480,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 10,
     fields: [
@@ -497,13 +510,13 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     acceptsAttachments: true,
     enabled: true,
     order: 11,
     fields: [
       titleField(),
       dateField(),
-      timeField(),
       ...courseFields(),
       followUpField("Planifier un renouvellement"),
       reminderField(),
@@ -524,13 +537,13 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     acceptsAttachments: true,
     enabled: true,
     order: 12,
     fields: [
       titleField(),
       dateField(),
-      timeField(),
       ...courseFields(),
       counterpartyField("Practicien"),
       budgetField(),
@@ -550,6 +563,7 @@ export const BUILT_IN_CATEGORIES: Omit<
     isBuiltIn: true,
     isAppointment: true,
     tracksWork: false,
+    inWeekStrip: false,
     enabled: true,
     order: 13,
     fields: [

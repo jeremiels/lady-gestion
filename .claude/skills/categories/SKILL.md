@@ -58,6 +58,7 @@ One entry in `BUILT_IN_CATEGORIES`. Every field:
 | `isBuiltIn`     | `true` for anything in this array                                                                        |
 | `isAppointment` | Puts it in the home view's "Rendez-vous à venir"                                                         |
 | `tracksWork`    | Makes it the week strip's work session                                                                   |
+| `inWeekStrip`   | Shows it on the week strip: by its activity for `tracksWork`, by its label for any other                 |
 | `enabled`       | `true` in the seed. The user's switch in Personnaliser › Catégories                                      |
 | `order`         | Budget donut and legend order                                                                            |
 | `fields`        | Beyond the fixed date/status/location/notes                                                              |
@@ -67,9 +68,10 @@ literals: `counterpartyField(label)`, `amountField()`, `followUpField()`,
 `activityField()`, `quantityField()`, and `careFields()` for the
 practitioner + follow-up + budget trio the six care types share.
 
-`isAppointment` and `tracksWork` are **behaviour flags, not code to write**.
-They replaced a hardcoded `APPOINTMENT_TYPES` set and hardcoded
-`type === "travail"` checks respectively; setting one is the whole change.
+`isAppointment`, `tracksWork` and `inWeekStrip` are **behaviour flags, not
+code to write**. They replaced a hardcoded `APPOINTMENT_TYPES` set, hardcoded
+`type === "travail"` checks and a hardcoded `"cours"` on the strip
+respectively; setting one is the whole change.
 
 ## Nesting a type
 
@@ -105,13 +107,17 @@ Editing the array changes new installs only. Anything that must reach
 categories or posts **already on a device** is a version bump: a `categoryKey`
 or a `customFields` value whose meaning changes (v11 rewrote `balade` to
 `baladeApied`), a field shape the code starts to depend on (v16 gave
-`amountCents` and `counterparty` their roles), or a table's shape. Before
+`amountCents` and `counterparty` their roles, v17 gave every category
+`inWeekStrip` and took Heure de début off Cures and Traitement), or a table's
+shape. Before
 writing one, ask whether it is really the app's to change: a label, a field
 list or a default value is hers now, through the builder. `db.ts` has
 declared only the current version since 2026-09-17, so read "Bumping
 `SCHEMA_VERSION`" in `AGENTS.md` first: a `this.version(n).upgrade()` in
 `src/data/db.ts` for devices, and a decision for backup files written at the
-previous version (a step in `importBackup` before the merge, or refusing them).
+previous version (a step in `checkBackup` before the rows are checked, or
+refusing them). v17's is the live example: `categoryRowToV17` in
+`src/data/migrations.ts`, run by both.
 The v1→v13 chain is in git history up to `b210ede` for a worked example.
 
 Non-negotiables in a migration step:
@@ -186,8 +192,10 @@ If you must, seven sites:
   all read `fieldWithRole`; the builder keeps one field per role
   (`validateCategory`) and lets her move a link from one field to another, so
   an id is not where a value lives once she has edited the form. `endDate` and
-  `dosage` on `cures`/`traitement` are still read by id — the builder protects
-  them (`isProtectedField`).
+  `dosage` on `cures`/`traitement` are still read by id, and she may remove
+  them: a course without `endDate` stays "En cours", one without `dosage` shows
+  no dose. `isProtectedField` keeps only Date, Nom and a `tracksWork` type's
+  activity — the rows the app cannot do without.
 - **`categories.ts` and `posts.ts` must not import each other.** Either
   direction is circular the moment the other reaches back. Join them at the call
   site.

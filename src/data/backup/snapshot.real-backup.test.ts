@@ -73,7 +73,10 @@ describe.skipIf(newest === undefined)(
       // latest backup.
       await seedIfEmpty();
       const snapshot = real();
-      await importBackup(checkBackup(snapshot));
+      // The file as this build reads it: a file from the version before has
+      // its rows brought up to this one (`migrations.ts`), and only those.
+      const backup = checkBackup(snapshot);
+      await importBackup(backup);
 
       // Reported so the run says how much data it actually covered.
       expect(
@@ -82,10 +85,11 @@ describe.skipIf(newest === undefined)(
       ).toBeGreaterThan(0);
       const exported = await exportBackup();
       for (const table of Object.keys(snapshot.tables)) {
+        const name = table as keyof typeof exported.tables;
         expect(
-          byId(exported.tables[table as keyof typeof exported.tables]),
+          byId(exported.tables[name]),
           `table ${table} did not survive the round trip`,
-        ).toStrictEqual(byId(snapshot.tables[table]!));
+        ).toStrictEqual(byId(backup.tables[name]));
       }
     });
 

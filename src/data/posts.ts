@@ -236,12 +236,12 @@ export const sessionHasDetails = (session: WorkSession): boolean =>
  * what the strip shows: tapping a chip on a day that already has a session has
  * to update that row, not add a second one no view would ever draw.
  *
- * `types` says which type(s) track work (`tracksWork`) and which
- * `customFields` key each uses for the activity — generic over the type
- * rather than hardcoded to `"travail"`, so a second `tracksWork` type a future
- * builder UI creates is picked up here for free. Pure, over rows and types the
- * caller already fetched — the shape `budget.ts` uses, and what puts this
- * under the data-layer test rule rather than a component suite.
+ * `types` says which type(s) track work (`tracksWork`) and are shown on the
+ * strip (`inWeekStrip`), and which `customFields` key each uses for the
+ * activity — generic over the type rather than hardcoded to `"travail"`. Pure,
+ * over rows and types the caller already fetched — the shape `budget.ts` uses,
+ * and what puts this under the data-layer test rule rather than a component
+ * suite.
  */
 export const workSessionByDate = (
   events: Post[],
@@ -249,7 +249,7 @@ export const workSessionByDate = (
 ): Map<IsoDate, WorkSession> => {
   const activityFieldIdByType = new Map(
     types
-      .filter((type) => type.tracksWork)
+      .filter((type) => type.tracksWork && type.inWeekStrip)
       .map(
         (type) =>
           [
@@ -280,23 +280,39 @@ export const workSessionByDate = (
 };
 
 /**
- * The days this week that carry a `cours` event — the week strip's cue to
- * show "Cours" instead of a work activity.
+ * The label each day of the week strip shows in place of a work activity: the
+ * category of the day's first event filed under a type shown on the strip
+ * (`inWeekStrip`) that does not track work — a lesson, a competition.
  *
- * A `Set`, not a `Map` to something richer, because the strip shows nothing
- * about the lesson beyond the fact of it — no coach, no budget. Cancelled
- * events are skipped, as `workSessionByDate` skips them: a cancelled lesson
- * did not happen.
+ * The label and nothing else, because the strip shows nothing about the event
+ * beyond the fact of it — no coach, no budget. Cancelled events are skipped,
+ * as `workSessionByDate` skips them: a cancelled lesson did not happen.
  */
-export const courseDatesThisWeek = (events: Post[]): Set<IsoDate> =>
-  new Set(
-    events
-      .filter(
-        (event) =>
-          event.categoryKey === "cours" && event.status !== "cancelled",
-      )
-      .map((event) => event.date),
+export const weekCategoryByDate = (
+  events: Post[],
+  types: Category[],
+): Map<IsoDate, string> => {
+  const labelByKey = new Map(
+    types
+      .filter((type) => type.inWeekStrip && !type.tracksWork)
+      .map((type) => [type.key, type.label]),
   );
+
+  const shown = events
+    .filter(
+      (event) =>
+        labelByKey.has(event.categoryKey) && event.status !== "cancelled",
+    )
+    .sort(compareSessions);
+
+  const byDate = new Map<IsoDate, string>();
+  for (const event of shown) {
+    if (!byDate.has(event.date)) {
+      byDate.set(event.date, labelByKey.get(event.categoryKey)!);
+    }
+  }
+  return byDate;
+};
 
 export const isFollowUpInterval = (
   value: unknown,

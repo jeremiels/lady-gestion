@@ -1,10 +1,16 @@
 import { html } from "lit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../data/db.ts";
-import { DEFAULT_SEASON, metaRepo, rationsRepo } from "../data/index.ts";
+import {
+  DEFAULT_SEASON,
+  categoriesRepo,
+  metaRepo,
+  rationsRepo,
+} from "../data/index.ts";
 import {
   HORSE_ID,
   makeHorse,
+  makePost,
   makeRation,
   resetDb,
 } from "../data/__tests__/factories.ts";
@@ -18,6 +24,7 @@ import type { AppSwitch } from "../components/app-switch/app-switch.ts";
 import type { CustomizeCategories } from "../components/customize-categories/customize-categories.ts";
 import type { CustomizeHorse } from "../components/customize-horse/customize-horse.ts";
 import type { AppInput } from "../components/app-input/app-input.ts";
+import type { AppModal } from "../components/app-modal/app-modal.ts";
 import type { AppSelect } from "../components/app-select/app-select.ts";
 import type { CustomizeRation } from "../components/customize-ration/customize-ration.ts";
 import type { HorseRation } from "../components/horse-ration/horse-ration.ts";
@@ -390,6 +397,87 @@ describe("customize-view › categories", () => {
     expect(
       (await db.categories.where("key").equals("veto").first())?.enabled,
     ).toBe(false);
+  });
+});
+
+describe("customize-view › categories — the trash", () => {
+  const categories = (el: CustomizeView) =>
+    el.querySelector<CustomizeCategories>("customize-categories")!;
+  const labels = (el: CustomizeView) =>
+    [
+      ...(categories(el)?.renderRoot.querySelectorAll<AppSwitch>(
+        "app-switch",
+      ) ?? []),
+    ].map((one) => one.label);
+  const trash = async (el: CustomizeView, label: string) => {
+    categories(el)
+      .renderRoot.querySelector<HTMLButtonElement>(
+        `button[aria-label="Supprimer « ${label} »"]`,
+      )!
+      .click();
+    // The dialog opens once the posts filed under it are counted.
+    await waitFor(el, () => el.querySelector("app-modal[open]") !== null);
+    return el.querySelector<AppModal>("app-modal[open]")!;
+  };
+  const rowOf = (key: string) => db.categories.where("key").equals(key).first();
+
+  it("deletes a category no post is filed under, once confirmed", async () => {
+    const el = await mount("categories");
+    await waitFor(el, () => labels(el).length === 14);
+
+    const dialog = await trash(el, "Massage");
+    expect(dialog.heading).toBe("Supprimer la catégorie ?");
+    dialogButton(el, "Supprimer").click();
+    await flush(el);
+
+    await waitFor(el, () => !labels(el).includes("Massage"));
+    expect((await rowOf("massage"))?.deletedAt).not.toBeNull();
+  });
+
+  it("offers to switch off, not delete, a category posts are filed under", async () => {
+    await db.posts.add(makePost({ categoryKey: "veto" }));
+    const el = await mount("categories");
+    await waitFor(el, () => labels(el).length === 14);
+
+    const dialog = await trash(el, "Vétérinaire");
+    expect(dialog.heading).toBe("Impossible de supprimer la catégorie");
+    expect(dialog.description).toBe(
+      "1 évènement est rangé dans « Vétérinaire ».",
+    );
+    dialogButton(el, "Désactiver").click();
+    await flush(el);
+
+    const veto = await rowOf("veto");
+    expect(veto).toMatchObject({ enabled: false, deletedAt: null });
+  });
+
+  it("only tells, with one button, when that category is already off", async () => {
+    await db.posts.add(makePost({ categoryKey: "veto" }));
+    const el = await mount("categories");
+    await waitFor(el, () => labels(el).length === 14);
+    await categoriesRepo.setEnabled((await rowOf("veto"))!.id, false);
+    await waitFor(
+      el,
+      () =>
+        [
+          ...categories(el).renderRoot.querySelectorAll<AppSwitch>(
+            "app-switch",
+          ),
+        ].find((one) => one.label === "Vétérinaire")?.checked === false,
+    );
+
+    await trash(el, "Vétérinaire");
+    const buttons = [
+      ...el.querySelectorAll<HTMLButtonElement>(
+        "app-modal[open] .confirm-dialog__button",
+      ),
+    ].map((button) => button.textContent?.trim());
+    expect(buttons).toEqual(["Fermer"]);
+
+    dialogButton(el, "Fermer").click();
+    await flush(el);
+    expect(el.querySelector("app-modal[open]")).toBeNull();
+    expect((await rowOf("veto"))?.deletedAt).toBeNull();
   });
 });
 

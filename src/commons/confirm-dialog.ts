@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import "../components/app-modal/app-modal.ts";
 
 /**
@@ -12,6 +12,7 @@ import "../components/app-modal/app-modal.ts";
  * keeps its own: its shadow root is out of that stylesheet's reach.
  *
  * `onCancel` also answers `modal-close`, which Esc and the backdrop send.
+ * Without `confirm`, it only tells: the one button closes it.
  */
 export const confirmDialog = ({
   heading,
@@ -31,9 +32,9 @@ export const confirmDialog = ({
   /** The button that only closes it: "Annuler", "Continuer". */
   cancel: string;
   /** The action's own button: "Supprimer", "Remplacer". */
-  confirm: string;
+  confirm?: string;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm?: () => void;
 }) => html`
   <app-modal
     heading=${heading}
@@ -46,13 +47,17 @@ export const confirmDialog = ({
       <button class="confirm-dialog__button" type="button" @click=${onCancel}>
         ${cancel}
       </button>
-      <button
-        class="confirm-dialog__button confirm-dialog__button--danger"
-        type="button"
-        @click=${onConfirm}
-      >
-        ${confirm}
-      </button>
+      ${
+        confirm && onConfirm
+          ? html`<button
+              class="confirm-dialog__button confirm-dialog__button--danger"
+              type="button"
+              @click=${onConfirm}
+            >
+              ${confirm}
+            </button>`
+          : nothing
+      }
     </div>
   </app-modal>
 `;

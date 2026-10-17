@@ -5,7 +5,11 @@ import { dropIndex } from "../../commons/controllers/drag-reorder.ts";
 import { moveField } from "../../data/category-editor.ts";
 import type { CustomFieldDef } from "../../data/types.ts";
 import "./category-fields.ts";
-import type { CategoryFields, FieldsReorderDetail } from "./category-fields.ts";
+import type {
+  CategoryFields,
+  FieldRemoveRequestDetail,
+  FieldsReorderDetail,
+} from "./category-fields.ts";
 
 /**
  * Reordering a form's fields, in a real browser: the drag is pointer events,
@@ -171,5 +175,27 @@ describe("category-fields — the keyboard", () => {
     );
 
     expect(moves).toEqual([]);
+  });
+});
+
+describe("category-fields — the trash", () => {
+  it("is on every row but Nom and Date, and asks the owner about that field", async () => {
+    const { el } = await mount();
+    const asked: string[] = [];
+    el.addEventListener("field-remove-request", (event) =>
+      asked.push((event as CustomEvent<FieldRemoveRequestDetail>).detail.id),
+    );
+
+    const trashes = [
+      ...el.renderRoot.querySelectorAll<HTMLButtonElement>(".remove"),
+    ];
+    expect(trashes.map((button) => button.ariaLabel)).toEqual([
+      "Retirer « Coach »",
+      "Retirer « Note »",
+    ]);
+    expect(el.renderRoot.querySelectorAll(".slot")).toHaveLength(2);
+
+    trashes[0]!.click();
+    expect(asked).toEqual(["coach"]);
   });
 });

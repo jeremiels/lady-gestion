@@ -9,6 +9,7 @@ import {
   type WorkActivity,
   type WorkSession,
 } from "../posts.ts";
+import { controlsOf, formFieldsOf } from "../post-form.ts";
 import { db } from "../db.ts";
 import { DEFAULT_CURRENCY } from "../money.ts";
 import * as documentsRepo from "../repositories/documents.repo.ts";
@@ -371,9 +372,12 @@ const postFields = (
     // one lists no Nom row at all.
     title: workTitle(activityField, customFields) ?? text("title") ?? "",
     date: (text("date") ?? existing?.date ?? todayISO()) as IsoDate,
-    // Written only by a type whose form draws the time; any other type's edit
+    // Written only by a type whose form draws the time — as a row of its own
+    // or inside the notification block (`formFieldsOf`); any other type's edit
     // keeps whatever time the record already had, and a new one is all-day.
-    time: fieldById(type, "time") ? text("time") : (existing?.time ?? null),
+    time: formFieldsOf(type.fields).flatMap(controlsOf).includes("time")
+      ? text("time")
+      : (existing?.time ?? null),
     // Derived rather than asked for: the date already says which is meant. A
     // cancelled event is the exception — re-deriving would quietly bring it
     // back to life on any edit that touches nothing else.

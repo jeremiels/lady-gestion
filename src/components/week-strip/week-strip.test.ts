@@ -1,7 +1,12 @@
 import { html } from "lit";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../data/db.ts";
-import { addDays, startOfWeek, todayISO } from "../../data/index.ts";
+import {
+  addDays,
+  categoriesRepo,
+  startOfWeek,
+  todayISO,
+} from "../../data/index.ts";
 import {
   makePost,
   makeHorse,
@@ -95,12 +100,14 @@ describe("week-strip", () => {
     );
   });
 
-  it("shows “Cours” on a day with a cours event, and nothing else’s", async () => {
+  it("shows “Cours” and “Concours” on their days, and nothing else’s", async () => {
     const monday = startOfWeek(todayISO(), 1);
     const wednesday = addDays(monday, 2);
+    const saturday = addDays(monday, 5);
 
     await db.posts.bulkAdd([
       makePost({ id: "lesson", categoryKey: "cours", date: wednesday }),
+      makePost({ id: "show", categoryKey: "concours", date: saturday }),
       // A cancelled lesson did not happen — must not light up its day.
       makePost({
         id: "cancelled-lesson",
@@ -111,11 +118,43 @@ describe("week-strip", () => {
     ]);
 
     const el = await mount();
-    await waitFor(el, () => cardsOf(el).some((card) => card.course));
+    await waitFor(
+      el,
+      () => cardsOf(el).filter((card) => card.category).length === 2,
+    );
 
     const byDate = new Map(cardsOf(el).map((card) => [card.date, card]));
-    expect(byDate.get(wednesday)?.course).toBe(true);
-    expect([...byDate.values()].filter((card) => card.course)).toHaveLength(1);
+    expect(byDate.get(wednesday)?.category).toBe("Cours");
+    expect(byDate.get(saturday)?.category).toBe("Concours");
+    expect(
+      buttonsOf(el)
+        .find((button) =>
+          button.getAttribute("aria-label")?.endsWith("Concours"),
+        )
+        ?.getAttribute("aria-label"),
+    ).toMatch(/^Activité du .+ : Concours$/);
+  });
+
+  it("leaves out a category switched off the strip", async () => {
+    const wednesday = addDays(startOfWeek(todayISO(), 1), 2);
+    await categoriesRepo.update("event-type-cours", { inWeekStrip: false });
+    await db.posts.bulkAdd([
+      makePost({ id: "lesson", categoryKey: "cours", date: wednesday }),
+      makePost({
+        id: "work",
+        categoryKey: "travail",
+        date: wednesday,
+        customFields: { activity: "trotting" },
+      }),
+    ]);
+
+    const el = await mount();
+    await waitFor(el, () => cardsOf(el).some((card) => card.activity));
+
+    // The work session under it shows instead.
+    const card = cardsOf(el).find((one) => one.date === wednesday);
+    expect(card?.category).toBeNull();
+    expect(card?.activity).toBe("trotting");
   });
 
   it("shows a user’s own activity by the label it stores", async () => {

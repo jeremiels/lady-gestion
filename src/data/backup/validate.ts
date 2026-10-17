@@ -5,6 +5,7 @@ import {
 } from "../db.ts";
 import { isIsoDate } from "../dates.ts";
 import { UserFacingError } from "../errors.ts";
+import { categoryRowToV17 } from "../migrations.ts";
 import { isRationSeason } from "../seasons.ts";
 import type { BackupSnapshot } from "./snapshot.ts";
 
@@ -163,9 +164,11 @@ const isRow = (value: unknown): value is Record<string, unknown> =>
  * so the restore can ask before it replaces anything.
  *
  * Only a file at this build's `SCHEMA_VERSION` is read — what the automatic
- * backup and the export write. `exportedAt` is part of the header: the
- * restore's confirmation names the file by it, as a date, and `Intl` throws on
- * one `Date` cannot read. So is a non-empty `ownerId`: the restore adopts it,
+ * backup and the export write — or at the version before, whose rows are
+ * brought up to this one first, as the device upgrade brings a phone's
+ * (`migrations.ts`): the backups already in her Drive. `exportedAt` is part
+ * of the header: the restore's confirmation names the file by it, as a date,
+ * and `Intl` throws on one `Date` cannot read. So is a non-empty `ownerId`: the restore adopts it,
  * and every row written afterwards carries it — an empty one makes
  * `getOwnerId` throw on the next write, and any other value makes the next
  * backup a file this check refuses.
@@ -208,13 +211,24 @@ export const checkBackup = (value: unknown): CheckedBackup => {
       `Sauvegarde créée par une version plus récente de l'application (schéma ${snapshot.schemaVersion} > ${SCHEMA_VERSION}).`,
     );
   }
-  if (snapshot.schemaVersion < SCHEMA_VERSION) {
+  if (snapshot.schemaVersion < SCHEMA_VERSION - 1) {
     throw new UserFacingError(
       `Sauvegarde créée par une version trop ancienne de l'application (schéma ${snapshot.schemaVersion} < ${SCHEMA_VERSION}).`,
     );
   }
 
-  const tables = snapshot.tables as Record<string, unknown>;
+  // A row that is not an object passes through, for the checks below to
+  // refuse by name.
+  const raw = snapshot.tables as Record<string, unknown>;
+  const tables =
+    snapshot.schemaVersion === SCHEMA_VERSION || !Array.isArray(raw.categories)
+      ? raw
+      : {
+          ...raw,
+          categories: raw.categories.map((row: unknown) =>
+            isRow(row) ? categoryRowToV17(row) : row,
+          ),
+        };
   for (const name of RECORD_TABLE_NAMES) {
     const rows = tables[name];
     if (!Array.isArray(rows)) {
@@ -243,6 +257,7 @@ export const checkBackup = (value: unknown): CheckedBackup => {
   // and what `importBackup` writes.
   return {
     ...snapshot,
+    schemaVersion: SCHEMA_VERSION,
     tables: Object.fromEntries(
       RECORD_TABLE_NAMES.map((name) => [name, tables[name]]),
     ),

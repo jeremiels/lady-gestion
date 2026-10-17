@@ -14,7 +14,6 @@ import { editableDecimal, readForm } from "./forms.ts";
 import { newId } from "./ids.ts";
 import { fromCents } from "./money.ts";
 import { fieldSchema, pairErrorsOf, valueOf } from "./post-form.ts";
-import { COURSE_CATEGORY_KEYS } from "./posts.ts";
 import { foldText } from "./text.ts";
 import type {
   Category,
@@ -47,6 +46,7 @@ export type CategoryDraft = Pick<
   | "theme"
   | "isAppointment"
   | "tracksWork"
+  | "inWeekStrip"
   | "fields"
 > & { acceptsAttachments: boolean };
 
@@ -58,6 +58,7 @@ export const newCategoryDraft = (): CategoryDraft => ({
   theme: null,
   isAppointment: false,
   tracksWork: false,
+  inWeekStrip: false,
   acceptsAttachments: false,
   fields: [titleField(), dateField(), notesField()],
 });
@@ -70,6 +71,7 @@ export const draftOf = (category: Category): CategoryDraft => ({
   theme: category.theme,
   isAppointment: category.isAppointment,
   tracksWork: category.tracksWork,
+  inWeekStrip: category.inWeekStrip,
   acceptsAttachments: category.acceptsAttachments ?? false,
   fields: category.fields,
 });
@@ -268,8 +270,8 @@ export const hasKind = (
 /**
  * The form with a field of `kind` added — just above Note when the form ends
  * on it, since Note is the row a form closes with — and that field, for the
- * builder to open. A notification needs a start time to count back from, so
- * it brings Heure de début along when the form has none.
+ * builder to open. A notification needs no Heure de début beside it: without
+ * one, it asks for its own time (`formFieldsOf`, `post-form.ts`).
  *
  * A first Montant links itself to the budget: a category with an amount and
  * no budget is the exception, not the rule.
@@ -282,17 +284,13 @@ export const addField = (
   if (kind === "money" && !fields.some((field) => field.role === "budget")) {
     added.role = "budget";
   }
-  const adding =
-    kind === "reminder" && !hasKind(fields, "time")
-      ? [timeField(), added]
-      : [added];
 
   const last = fields.at(-1);
   return {
     fields:
       last?.id === "notes"
-        ? [...fields.slice(0, -1), ...adding, last]
-        : [...fields, ...adding],
+        ? [...fields.slice(0, -1), added, last]
+        : [...fields, added],
     added,
   };
 };
@@ -321,29 +319,17 @@ const replaceField = (
  * offers no way to remove it — its label stays editable.
  *
  * The date places a post on the calendar; Nom is what every list shows; a
- * work session's activity is what the week strip draws; a cure's end date
- * and dose are what its tab reads; and a notification counts back from the
- * start time.
+ * work session's activity is what the week strip draws. Everything else is
+ * hers to take out: a cure without Date de fin simply runs on, one without
+ * Dose shows none.
  */
 export const isProtectedField = (
-  category: Pick<Category, "key" | "tracksWork"> & {
-    fields: readonly CustomFieldDef[];
-  },
+  category: Pick<Category, "tracksWork">,
   field: CustomFieldDef,
-): boolean => {
-  if (field.id === "date" || field.id === "title") return true;
-  if (field.role === "workActivity" && category.tracksWork) return true;
-  if (
-    COURSE_CATEGORY_KEYS.includes(category.key) &&
-    (field.id === "endDate" || field.id === "dosage")
-  ) {
-    return true;
-  }
-  return (
-    field.id === "time" &&
-    category.fields.some((one) => one.role === "reminder")
-  );
-};
+): boolean =>
+  field.id === "date" ||
+  field.id === "title" ||
+  (field.role === "workActivity" && category.tracksWork);
 
 /** Whether the field is always asked for: Nom, Date, and a session's activity. */
 export const isRequiredLocked = (field: CustomFieldDef): boolean =>

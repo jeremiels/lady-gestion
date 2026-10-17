@@ -671,7 +671,7 @@ describe("the type picker", () => {
   });
 });
 
-describe("post-sheet — start time and notification", () => {
+describe("post-sheet — notification and its time", () => {
   const tickReminder = async (el: PostSheet) => {
     const box = fieldNamed<AppCheckbox>(
       el.renderRoot.querySelector("form")!,
@@ -685,15 +685,24 @@ describe("post-sheet — start time and notification", () => {
     return box;
   };
 
-  it("saves a cure's start time to the record", async () => {
+  it("asks a cure for a time only inside a ticked notification, and saves it", async () => {
+    vi.mocked(enablePush).mockResolvedValue(null);
     const el = await openSheet();
     await pick(el, "type", "cures");
     await fill(el, "title", "Magnésium");
+    const form = el.renderRoot.querySelector("form")!;
+    expect(form.querySelector('[name="time"]')).toBeNull();
+
+    await tickReminder(el);
+    expect(fieldNamed<AppInput>(form, "time").label).toBe("Heure");
     await fill(el, "time", "08:30");
 
     await submit(el);
 
-    expect((await savedPost())?.time).toBe("08:30");
+    expect(await savedPost()).toMatchObject({
+      time: "08:30",
+      customFields: { reminder: "10min" },
+    });
   });
 
   it("reveals the delay once push is on, and wants a time to count from", async () => {
@@ -717,8 +726,8 @@ describe("post-sheet — start time and notification", () => {
     const el = await openSheet();
     await pick(el, "type", "cures");
     await fill(el, "title", "Magnésium");
-    await fill(el, "time", "08:30");
     await tickReminder(el);
+    await fill(el, "time", "08:30");
     await pick(el, "reminder-offset", "24h");
 
     await submit(el);

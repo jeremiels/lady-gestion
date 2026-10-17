@@ -3,14 +3,20 @@ import { customElement, property, queryAll, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BaseElement } from "../../commons/base-element.ts";
 import { DragReorder } from "../../commons/controllers/drag-reorder.ts";
-import { LINKS, kindLabel, linkableRole } from "../../data/category-editor.ts";
+import {
+  LINKS,
+  isProtectedField,
+  kindLabel,
+  linkableRole,
+} from "../../data/category-editor.ts";
 import { formatCents } from "../../data/money.ts";
-import type { CustomFieldDef } from "../../data/types.ts";
+import type { Category, CustomFieldDef } from "../../data/types.ts";
 
 import "../app-icon/app-icon.ts";
 
 export type FieldOpenDetail = { id: string };
 export type FieldsReorderDetail = { from: number; to: number };
+export type FieldRemoveRequestDetail = { id: string };
 
 /**
  * What a row says under the field's name: its kind — unless the name already
@@ -36,18 +42,26 @@ const summaryOf = (field: CustomFieldDef): string => {
 
 /**
  * The form builder's list of a category's fields, in form order: a handle to
- * drag a field elsewhere, and the field itself — its name and a one-line
- * summary — to tap and edit.
+ * drag a field elsewhere, the field itself — its name and a one-line summary —
+ * to tap and edit, and a trash to take it out of the form. A field the app
+ * depends on (`isProtectedField`) has no trash, only an empty slot in its
+ * place, so every row's chevron lines up.
  *
- * Presentational: the owner holds the fields and applies a move.
+ * Presentational: the owner holds the fields, applies a move and asks before
+ * a removal.
  *
  * @fires field-open - `{ id }`, a row was tapped.
  * @fires fields-reorder - `{ from, to }`, a field was dragged, or moved with
  * ↑/↓ on its handle.
+ * @fires field-remove-request - `{ id }`, a row's trash was tapped.
  */
 @customElement("category-fields")
 export class CategoryFields extends BaseElement {
   @property({ attribute: false }) fields: readonly CustomFieldDef[] = [];
+  /** What the protection rules read off the category. */
+  @property({ attribute: false }) category: Pick<Category, "tracksWork"> = {
+    tracksWork: false,
+  };
   /** Keyed `field:<id>`, as `validateCategory` reports them. */
   @property({ attribute: false }) errors: Record<string, string> = {};
 
@@ -79,7 +93,7 @@ export class CategoryFields extends BaseElement {
     .row {
       position: relative;
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr) auto;
       align-items: center;
       background-color: var(--color-white);
     }
@@ -132,8 +146,35 @@ export class CategoryFields extends BaseElement {
       color: var(--color-brown-dark);
     }
 
+    /* The trash, or the empty slot a protected field keeps in its place. */
+    .remove,
+    .slot {
+      width: 2.75rem;
+      height: 2.75rem;
+      margin-inline-end: calc(-1 * var(--spacing-8));
+    }
+
+    .remove {
+      appearance: none;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: none;
+      border-radius: var(--radius-8);
+      background: none;
+      color: var(--color-brown-dark);
+      cursor: pointer;
+    }
+
+    .remove app-icon {
+      --icon-size: 1rem;
+
+      padding: 0;
+    }
+
     .handle:focus-visible,
-    .open:focus-visible {
+    .open:focus-visible,
+    .remove:focus-visible {
       outline: var(--focus-ring);
       outline-offset: -2px;
     }
@@ -228,6 +269,16 @@ export class CategoryFields extends BaseElement {
     );
   }
 
+  #requestRemoval(id: string) {
+    this.dispatchEvent(
+      new CustomEvent<FieldRemoveRequestDetail>("field-remove-request", {
+        detail: { id },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   /** ↑/↓ on a handle moves its field one place, keeping focus on it. */
   async #onHandleKey(event: KeyboardEvent, index: number) {
     const to =
@@ -290,6 +341,18 @@ export class CategoryFields extends BaseElement {
                 </span>
                 <app-icon icon="chevronRight"></app-icon>
               </button>
+              ${
+                isProtectedField(this.category, field)
+                  ? html`<span class="slot"></span>`
+                  : html`<button
+                      class="remove pressable pressable--small"
+                      type="button"
+                      aria-label=${`Retirer « ${field.label} »`}
+                      @click=${() => this.#requestRemoval(field.id)}
+                    >
+                      <app-icon icon="trash"></app-icon>
+                    </button>`
+              }
               ${
                 this.errors[`field:${field.id}`]
                   ? html`<p class="error">

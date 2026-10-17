@@ -42,10 +42,10 @@ describe("addField", () => {
     expect(twice.filter((field) => field.role === "budget")).toHaveLength(1);
   });
 
-  it("brings Heure de début along with a notification, and hands back the notification", () => {
+  it("adds a notification alone — it asks for its own time — and hands it back", () => {
     const { fields, added } = addField(newCategoryDraft().fields, "reminder");
 
-    expect(ids(fields)).toEqual(["title", "date", "time", "reminder", "notes"]);
+    expect(ids(fields)).toEqual(["title", "date", "reminder", "notes"]);
     expect(added.id).toBe("reminder");
   });
 
@@ -87,14 +87,17 @@ describe("isProtectedField", () => {
     expect(protectedIds("veto")).toEqual(["title", "date"]);
   });
 
-  it("keeps what a cure's tab and its notification read", () => {
-    expect(protectedIds("cures")).toEqual([
-      "title",
-      "date",
-      "time",
-      "endDate",
-      "dosage",
-    ]);
+  it("lets a cure's end date, dose and start time go", () => {
+    const cures = typeOf("cures");
+    const withTime = {
+      ...cures,
+      fields: addField(cures.fields, "time").fields,
+    };
+
+    expect(protectedIds("cures")).toEqual(["title", "date"]);
+    expect(
+      ids(withTime.fields.filter((field) => isProtectedField(withTime, field))),
+    ).toEqual(["title", "date"]);
   });
 
   it("keeps the activity the week strip draws", () => {

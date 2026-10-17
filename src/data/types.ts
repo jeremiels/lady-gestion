@@ -285,6 +285,12 @@ export type Category = BaseRecord & {
   /** Drives the week strip's day-activity tracking — see `categories.ts`. */
   tracksWork: boolean;
   /**
+   * Its posts show on the dashboard's week strip: a `tracksWork` type's by
+   * the activity they record, any other's by the category's own label
+   * (`weekCategoryByDate`, `posts.ts`).
+   */
+  inWeekStrip: boolean;
+  /**
    * Its form ends with "Ajouter un fichier": files joined to the post, filed
    * in her Drive (`docs/drive-spec.md` §5.5). A flag rather than a field — a
    * file is not a value of the post but a document row pointing at it.
