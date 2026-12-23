@@ -9,6 +9,7 @@
  */
 
 import { appHref } from "../commons/base-path.ts";
+import { FEATURES } from "../commons/features.ts";
 import { navigateTo } from "../commons/navigation.ts";
 import { initPushSync } from "./push.ts";
 
@@ -51,7 +52,7 @@ export function initPwa() {
       navigateTo(data.path);
     }
   });
-  initPushSync();
+  if (FEATURES.reminders) initPushSync();
 }
 
 /**

@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { BaseElement } from "../../commons/base-element.ts";
+import { FEATURES } from "../../commons/features.ts";
 import { customizeFormStyles } from "../../commons/customize-form.styles.ts";
 import {
   addField,
@@ -265,6 +266,24 @@ export class CategoryEditor extends BaseElement {
     );
   };
 
+  /**
+   * The fields the list shows. A notification field stays in the draft while
+   * reminders are switched off, so saving the category keeps it.
+   */
+  #listedFields(draft: CategoryDraft): CustomFieldDef[] {
+    return FEATURES.reminders
+      ? draft.fields
+      : draft.fields.filter((field) => field.role !== "reminder");
+  }
+
+  /** Applies a move the list reports, whose positions are among the listed fields. */
+  #onReorder(draft: CategoryDraft, { from, to }: FieldsReorderDetail) {
+    const listed = this.#listedFields(draft);
+    const indexOf = (at: number) =>
+      draft.fields.findIndex((field) => field.id === listed[at]?.id);
+    this.#setFields(moveField(draft.fields, indexOf(from), indexOf(to)));
+  }
+
   #closeField = () => {
     this.openFieldId = null;
     this.removingField = false;
@@ -291,7 +310,7 @@ export class CategoryEditor extends BaseElement {
       <section class="section">
         <h2 class="title">Champs du formulaire</h2>
         <category-fields
-          .fields=${draft.fields}
+          .fields=${this.#listedFields(draft)}
           .category=${{ tracksWork: draft.tracksWork }}
           .errors=${this.errors}
           @field-open=${(event: CustomEvent<FieldOpenDetail>) => {
@@ -304,9 +323,7 @@ export class CategoryEditor extends BaseElement {
             this.removingField = true;
           }}
           @fields-reorder=${(event: CustomEvent<FieldsReorderDetail>) =>
-            this.#setFields(
-              moveField(draft.fields, event.detail.from, event.detail.to),
-            )}
+            this.#onReorder(draft, event.detail)}
         ></category-fields>
         <button
           class="add pressable"
@@ -485,18 +502,26 @@ export class CategoryEditor extends BaseElement {
               Ses évènements s’affichent dans la semaine, en haut de l’Accueil.
             </p>
           </div>
-          <div class="row">
-            <app-switch
-              label="Joindre des fichiers"
-              .checked=${live(draft.acceptsAttachments)}
-              @switch-change=${(event: CustomEvent<{ checked: boolean }>) =>
-                this.#change({ acceptsAttachments: event.detail.checked })}
-            ></app-switch>
-            <p class="note">
-              « Ajouter un fichier » en bas du formulaire, rangé dans votre
-              Google Drive.
-            </p>
-          </div>
+          ${
+            FEATURES.documents
+              ? html`<div class="row">
+                  <app-switch
+                    label="Joindre des fichiers"
+                    .checked=${live(draft.acceptsAttachments)}
+                    @switch-change=${(
+                      event: CustomEvent<{ checked: boolean }>,
+                    ) =>
+                      this.#change({
+                        acceptsAttachments: event.detail.checked,
+                      })}
+                  ></app-switch>
+                  <p class="note">
+                    « Ajouter un fichier » en bas du formulaire, rangé dans
+                    votre Google Drive.
+                  </p>
+                </div>`
+              : nothing
+          }
         </div>
       </section>
     `;

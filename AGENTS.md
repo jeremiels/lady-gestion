@@ -1075,6 +1075,23 @@ public/
   the Home Screen app, and `enablePush` must run inside the tap that asked
   for it. Setup and deploy: `server/README.md`.
 
+## Features switched off
+
+Documents (their pages, files on posts, the mirror of the general Drive folder)
+and push reminders are hidden: nobody uses them today. `FEATURES` in
+`src/commons/features.ts` is the switch. The code, the rows in IndexedDB, and
+the `reminder` fields and `acceptsAttachments` flags of the categories are all
+kept, and an edit made meanwhile must not lose them. The Drive sign-in and the
+daily backup (`src/drive/backup.ts`) are not part of this and keep running.
+
+To switch back on:
+
+- **Documents**: `FEATURES.documents`, and the "Documents" entry of `shortcuts`
+  in `public/manifest.webmanifest`. The next sync brings the mirror up to date.
+- **Reminders**: `FEATURES.reminders`; then in `server/wrangler.toml`
+  `PUSH_ENABLED = "true"` and the every-minute cron, and `npm run deploy` in
+  `server/`. The phone sends its list again when the app opens.
+
 ## Other conventions worth knowing
 
 - **Icons are a sprite, not inlined SVG.** `vite/icon-sprite.ts` builds

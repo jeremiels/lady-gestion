@@ -76,4 +76,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--spacing-16);
   }
+  /* Without documents-card beside it, budget-card takes the whole row, and a
+     height of its own: that neighbour is otherwise what sets it. */
+  .home-view__section-col > :only-child {
+    grid-column: 1 / -1;
+    height: 7rem;
+  }
 }

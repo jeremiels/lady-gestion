@@ -16,6 +16,8 @@ import { sendPush, type VapidConfig } from "./web-push.ts";
 
 interface Env extends driveAuth.DriveEnv {
   DB: D1Database;
+  /** `"true"` while reminders are taken and sent; anything else is off. */
+  PUSH_ENABLED: string;
   /** The VAPID private key, as a JWK — `npm run vapid` prints it. Secret. */
   VAPID_PRIVATE_KEY: string;
   /** Who push services contact about this server: a `mailto:` or an `https:` URL. */
@@ -23,6 +25,8 @@ interface Env extends driveAuth.DriveEnv {
   /** Comma-separated origins allowed to call the API, besides localhost. */
   ALLOWED_ORIGINS: string;
 }
+
+const pushEnabled = (env: Env): boolean => env.PUSH_ENABLED === "true";
 
 /** One row per subscribed device. */
 type SubscriptionRow = {
@@ -197,7 +201,7 @@ export default {
 
     const cors = corsHeaders(request, env);
     const route = API.get(pathname);
-    if (!route) {
+    if (!route || (pathname === "/reminders" && !pushEnabled(env))) {
       return new Response(null, { status: 404, headers: cors });
     }
     if (request.method === "OPTIONS") {
@@ -213,7 +217,7 @@ export default {
     // Now rather than `scheduledTime`, the top of the minute: a reminder due a
     // few seconds into it goes out on this run, not the next.
     const now = Date.now();
-    await sendDue(env, now);
+    if (pushEnabled(env)) await sendDue(env, now);
     await driveAuth.dropExpiredClaims(env, now);
     await driveAuth.dropIdleSessions(env, now);
   },
