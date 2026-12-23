@@ -9,6 +9,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { FEATURES } from "../commons/features.ts";
 import { db } from "../data/db.ts";
 import {
   makeDocument,
@@ -45,6 +46,7 @@ beforeAll(() => {
 afterAll(() => keeper.abort());
 
 afterEach(async () => {
+  FEATURES.documents = false;
   if (location.href !== startUrl) {
     await navigation
       .navigate(startUrl, { history: "replace" })
@@ -77,7 +79,28 @@ describe("post-detail-view", () => {
     expect(el.querySelector(".post-detail__back-link")).not.toBeNull();
   });
 
+  it("shows no file and no notification while both are switched off", async () => {
+    await db.posts.add(
+      makePost({
+        id: "cure-1",
+        categoryKey: "cures",
+        time: "08:30",
+        customFields: { reminder: "1h", dosage: "40 mL" },
+      }),
+    );
+    await db.documents.add(makeDocument({ id: "doc-1", postId: "cure-1" }));
+
+    const el = await mount("cure-1");
+    await waitFor(el, () => el.textContent!.includes("40 mL"));
+
+    expect(el.querySelector(".post-detail__file")).toBeNull();
+    expect(el.textContent).not.toContain("Notification");
+    expect(el.textContent).not.toContain("Télécharger");
+    expect(el.textContent).not.toContain("fichiers");
+  });
+
   it("tags an attachment with the folder it is filed in, and none at the top", async () => {
+    FEATURES.documents = true;
     await db.posts.add(makePost({ id: "care-1", categoryKey: "veto" }));
     await db.documentFolders.add(
       makeDocumentFolder({ id: "osteo", name: "Ostéopathe" }),
@@ -256,6 +279,7 @@ describe("post-detail-view — Partager", () => {
   it.skipIf(!BLOBS)(
     "hands over a Drive file never opened here, as the PDF a Google Doc exports to",
     async () => {
+      FEATURES.documents = true;
       await db.posts.add(makePost({ id: "care-1", categoryKey: "veto" }));
       await db.documents.add(
         makeDocument({

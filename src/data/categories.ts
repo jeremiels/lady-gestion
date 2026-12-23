@@ -805,6 +805,18 @@ export const fieldWithRole = (
   type.fields.find((field) => field.role === role);
 
 /**
+ * These types without their notification field, for the forms and pages while
+ * reminders are switched off (`commons/features.ts`). A save made from such a
+ * type keeps what the post holds under the missing field, as it does for one
+ * taken out in the form builder (`postFields`, `posts.service.ts`).
+ */
+export const withoutReminders = <T extends Category>(types: T[]): T[] =>
+  types.map((type) => ({
+    ...type,
+    fields: type.fields.filter((field) => field.role !== "reminder"),
+  }));
+
+/**
  * The amount the budget counts for this post — its type's `budget` field —
  * or `null` when the type has none, the post left it blank, or the type is
  * not in the caller's list.

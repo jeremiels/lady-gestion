@@ -5,6 +5,7 @@ import { LightElement } from "../commons/base-element.ts";
 import { CoverUrl } from "../commons/controllers/cover-url.ts";
 import { Today } from "../commons/controllers/today.ts";
 import { appHref } from "../commons/base-path.ts";
+import { FEATURES } from "../commons/features.ts";
 import {
   activeHorseQuery,
   documentFoldersRepo,
@@ -200,9 +201,13 @@ export class HomeView extends LightElement {
               .totalCents=${this.#monthSpend.value ?? 0}
               .month=${today}
             ></budget-card>
-            <documents-card
-              .folderCount=${this.#documentFolders.value ?? 0}
-            ></documents-card>
+            ${
+              FEATURES.documents
+                ? html`<documents-card
+                    .folderCount=${this.#documentFolders.value ?? 0}
+                  ></documents-card>`
+                : nothing
+            }
           </div>
         </div>
       </section>

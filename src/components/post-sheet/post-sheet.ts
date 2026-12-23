@@ -3,6 +3,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { BaseElement } from "../../commons/base-element.ts";
+import { FEATURES } from "../../commons/features.ts";
 import {
   type CustomFieldDef,
   splitUnitValue,
@@ -36,6 +37,7 @@ import {
   rootsOf,
   type ResolvedCategory,
 } from "../../data/index.ts";
+import { withoutReminders } from "../../data/categories.ts";
 import type {
   ActivityItem,
   DocumentFolder,
@@ -132,9 +134,10 @@ export class PostSheet extends BaseElement {
   /** The event-type catalogue — the type picker and every field's presence,
    * label and requiredness now come from here rather than a compile-time
    * table. */
-  #categories = new LiveQuery<ResolvedCategory[]>(this, () =>
-    categoriesRepo.listEnabled(),
-  );
+  #categories = new LiveQuery<ResolvedCategory[]>(this, async () => {
+    const types = await categoriesRepo.listEnabled();
+    return FEATURES.reminders ? types : withoutReminders(types);
+  });
 
   /**
    * The horse's own activities — same catalogue the week strip's quick day
@@ -759,7 +762,11 @@ export class PostSheet extends BaseElement {
                   )
                 : nothing
             }
-            ${type?.acceptsAttachments ? this.#renderAttachments() : nothing}
+            ${
+              FEATURES.documents && type?.acceptsAttachments
+                ? this.#renderAttachments()
+                : nothing
+            }
 
             <div class="post-form__error-region" role="alert">
               ${this.saveError ? html`<p class="post-form__error">${this.saveError}</p>` : nothing}

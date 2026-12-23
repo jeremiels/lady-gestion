@@ -4,6 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { LightElement } from "../commons/base-element.ts";
 import { confirmDialog } from "../commons/confirm-dialog.ts";
+import { FEATURES } from "../commons/features.ts";
 import { goBack, navigateTo } from "../commons/navigation.ts";
 import {
   categoriesRepo,
@@ -19,6 +20,7 @@ import {
   shareSummary,
   type ResolvedCategory,
 } from "../data/index.ts";
+import { withoutReminders } from "../data/categories.ts";
 import type { DocumentFolder, Post, StoredDocument } from "../data/types.ts";
 import { documentBytes } from "../drive/sync.ts";
 import { THEME_META } from "../theme/theme.ts";
@@ -56,12 +58,15 @@ export class PostDetailView extends LightElement {
   // Both read `this.postId`, which never changes for a given element: the
   // route keys this view by path, so a different event is a different element.
   #event = new LiveQuery(this, () => postsRepo.getVisible(this.postId));
+  // Empty while documents are switched off, which leaves the page no file to
+  // list, fetch ahead or share.
   #documents = new LiveQuery<StoredDocument[]>(this, () =>
-    documentsRepo.listByPost(this.postId),
+    FEATURES.documents ? documentsRepo.listByPost(this.postId) : [],
   );
-  #categories = new LiveQuery<ResolvedCategory[]>(this, () =>
-    categoriesRepo.listEnabled(),
-  );
+  #categories = new LiveQuery<ResolvedCategory[]>(this, async () => {
+    const types = await categoriesRepo.listEnabled();
+    return FEATURES.reminders ? types : withoutReminders(types);
+  });
   #folders = new LiveQuery<DocumentFolder[]>(this, () =>
     documentFoldersRepo.list(),
   );
@@ -268,14 +273,19 @@ export class PostDetailView extends LightElement {
     const doc = this.#documents.value?.[0] ?? null;
 
     return html`
-      ${this.#renderAction({
-        icon: "download",
-        label: "Télécharger",
-        // Deliberately inert, a mock (see AGENTS.md); once wired,
-        // `documentBytes` gives the file's bytes, from the device or the Drive.
-        hint: "Bientôt disponible",
-        disabled: true,
-      })}
+      ${
+        FEATURES.documents
+          ? this.#renderAction({
+              icon: "download",
+              label: "Télécharger",
+              // Deliberately inert, a mock (see AGENTS.md); once wired,
+              // `documentBytes` gives the file's bytes, from the device or the
+              // Drive.
+              hint: "Bientôt disponible",
+              disabled: true,
+            })
+          : nothing
+      }
       ${this.#renderAction({
         icon: "pen",
         label: "Modifier",
@@ -359,7 +369,9 @@ export class PostDetailView extends LightElement {
       ${confirmDialog({
         heading: "Supprimer l’évènement ?",
         description: `« ${event.title} » sera retiré du calendrier et des dépenses.`,
-        lines: ["Les fichiers qui y sont attachés restent dans vos documents."],
+        lines: FEATURES.documents
+          ? ["Les fichiers qui y sont attachés restent dans vos documents."]
+          : [],
         open: this.deleteOpen,
         cancel: "Annuler",
         confirm: "Supprimer",

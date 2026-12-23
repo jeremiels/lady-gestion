@@ -5,9 +5,14 @@ main = "src/index.ts"
 compatibility_date = "2026-09-01"
 
 [triggers]
-crons = ["* * * * *"]
+# Hourly while reminders are off: only the Drive clean-up is left to do.
+# Reminders need "* * * * *" — see PUSH_ENABLED.
+crons = ["0 * * * *"]
 
 [vars]
+# Push reminders, switched off along with the app's (`src/commons/features.ts`).
+# To switch them on: "true" here, the every-minute cron above, then deploy.
+PUSH_ENABLED = "false"
 ALLOWED_ORIGINS = "https://jeremiels.github.io"
 VAPID_SUBJECT = "https://jeremiels.github.io/lady-gestion/"
 # The OAuth client the Drive sign-in uses; public. Empty until README.md's

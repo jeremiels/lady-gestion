@@ -7,6 +7,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import { db } from "../data/db.ts";
 import { makePost, resetDb } from "../data/__tests__/factories.ts";
@@ -204,5 +205,46 @@ describe("category-editor-view", () => {
     expect(draft.fields.find((field) => field.id === "amountCents")?.role).toBe(
       "budget",
     );
+  });
+});
+
+describe("category-editor-view — documents and reminders switched off", () => {
+  it("lists neither, and saving a reordered form keeps both", async () => {
+    // Between two listed fields, where a listed position and a stored one part.
+    const id = "event-type-cures";
+    const cures = (await db.categories.get(id))!;
+    const field = (name: string) =>
+      cures.fields.find((one) => one.id === name)!;
+    await db.categories.put({
+      ...cures,
+      acceptsAttachments: true,
+      fields: ["title", "date", "reminder", "dosage", "notes"].map(field),
+    });
+
+    const el = await mount(id);
+    const listed = () => fields(el).fields.map((one) => one.id);
+    expect(listed()).toEqual(["title", "date", "dosage", "notes"]);
+    expect(editor(el)!.renderRoot.textContent).not.toContain("fichier");
+
+    fields(el).dispatchEvent(
+      new CustomEvent("fields-reorder", { detail: { from: 3, to: 2 } }),
+    );
+    await flush(el);
+    expect(listed()).toEqual(["title", "date", "notes", "dosage"]);
+
+    [...el.querySelectorAll("button")]
+      .find((button) => button.textContent!.includes("Enregistrer"))!
+      .click();
+    await vi.waitFor(async () => {
+      const saved = (await db.categories.get(id))!;
+      expect(saved.fields.map((one) => one.id)).toEqual([
+        "title",
+        "date",
+        "reminder",
+        "notes",
+        "dosage",
+      ]);
+      expect(saved.acceptsAttachments).toBe(true);
+    });
   });
 });

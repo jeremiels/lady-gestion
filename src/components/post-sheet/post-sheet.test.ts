@@ -1,9 +1,11 @@
 import { html } from "lit";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FEATURES } from "../../commons/features.ts";
 import { db } from "../../data/db.ts";
 import {
   BUILT_IN_CATEGORY_ROWS,
   HORSE_ID,
+  makeDocument,
   makePost,
   makeCategory,
   makeHorse,
@@ -672,6 +674,13 @@ describe("the type picker", () => {
 });
 
 describe("post-sheet — notification and its time", () => {
+  beforeEach(() => {
+    FEATURES.reminders = true;
+  });
+  afterEach(() => {
+    FEATURES.reminders = false;
+  });
+
   const tickReminder = async (el: PostSheet) => {
     const box = fieldNamed<AppCheckbox>(
       el.renderRoot.querySelector("form")!,
@@ -894,6 +903,13 @@ describe("post-sheet — closing", () => {
 const BLOBS = await indexedDbStoresBlobs();
 
 describe("post-sheet — Ajouter un fichier", () => {
+  beforeEach(() => {
+    FEATURES.documents = true;
+  });
+  afterEach(() => {
+    FEATURES.documents = false;
+  });
+
   const attachButton = (el: PostSheet) =>
     el.renderRoot.querySelector<HTMLLabelElement>(".post-form__attach");
 
@@ -951,4 +967,45 @@ describe("post-sheet — Ajouter un fichier", () => {
       ]);
     },
   );
+});
+
+describe("post-sheet — documents and reminders switched off", () => {
+  it("offers neither, and an edit keeps what the post already holds", async () => {
+    const stored = makePost({
+      id: "cure-1",
+      categoryKey: "cures",
+      title: "Magnésium",
+      time: "08:30",
+      customFields: { reminder: "1h" },
+    });
+    await db.posts.add(stored);
+    await db.documents.add(makeDocument({ id: "doc-1", postId: "cure-1" }));
+
+    const el = await fixture<PostSheet>(
+      html`<post-sheet open .post=${stored}></post-sheet>`,
+    );
+    const form = () => el.renderRoot.querySelector("form")!;
+    // The horse too: without it a submit bails out before saving.
+    await waitFor(
+      el,
+      () =>
+        form().querySelector('[name="title"]') !== null &&
+        !el.renderRoot
+          .querySelector('button[type="submit"]')!
+          .hasAttribute("disabled"),
+    );
+    expect(form().querySelector('[name="reminder"]')).toBeNull();
+    expect(form().querySelector(".post-form__attachments")).toBeNull();
+
+    await fill(el, "title", "Magnésium bis");
+    await submit(el);
+    await vi.waitFor(() => expect(el.open).toBe(false));
+
+    expect(await db.posts.get("cure-1")).toMatchObject({
+      title: "Magnésium bis",
+      time: "08:30",
+      customFields: { reminder: "1h" },
+    });
+    expect((await db.documents.get("doc-1"))?.postId).toBe("cure-1");
+  });
 });

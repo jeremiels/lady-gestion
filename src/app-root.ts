@@ -18,6 +18,7 @@ import {
 } from "./data/index.ts";
 import { BackupActions } from "./commons/backup-actions.ts";
 import { initDoubleTapGuard } from "./commons/double-tap-guard.ts";
+import { FEATURES } from "./commons/features.ts";
 import { initPwa } from "./pwa/index.ts";
 import { initDriveAuth } from "./drive/auth.ts";
 import { initDriveBackup } from "./drive/backup.ts";
@@ -40,6 +41,8 @@ import "./components/app-icon/app-icon.ts";
 import "./components/app-update-toast/app-update-toast.ts";
 
 type Route = {
+  /** The feature this page belongs to; switched off, the path is a 404. */
+  feature?: keyof typeof FEATURES;
   /** Matches a full pathname. */
   match: (path: string) => boolean;
   /** Appended before " · Ladympala.cc" in `document.title`. */
@@ -111,7 +114,7 @@ const FIRST_SCREEN_MAX_MS = 1500;
  * can be a real miss rather than the `default:` case silently rendering the
  * dashboard under whatever URL the user actually asked for.
  */
-const ROUTES: Route[] = [
+const ALL_ROUTES: Route[] = [
   {
     match: (path) => path === "/",
     title: "Accueil",
@@ -154,6 +157,7 @@ const ROUTES: Route[] = [
     render: () => html`<budget-view></budget-view>`,
   },
   {
+    feature: "documents",
     match: (path) => path === "/documents",
     title: "Documents",
     load: () => import("./views/DocumentsView.ts"),
@@ -162,6 +166,7 @@ const ROUTES: Route[] = [
   {
     // `/documents/<folder id>`. Keyed for the reason the post detail is: one
     // folder straight to another must build a fresh element and queries.
+    feature: "documents",
     match: (path) => path.startsWith(DOCUMENT_FOLDER_PREFIX),
     title: "Documents",
     load: () => import("./views/DocumentFolderView.ts"),
@@ -230,6 +235,10 @@ const ROUTES: Route[] = [
     },
   },
 ];
+
+const ROUTES = ALL_ROUTES.filter(
+  ({ feature }) => feature === undefined || FEATURES[feature],
+);
 
 /**
  * Shown for any path the table doesn't claim.
@@ -367,7 +376,7 @@ export class AppRoot extends LightElement {
         if (this.databaseNotice === "blocked") this.databaseNotice = null;
         // Reads and writes `meta`, so only once the database is open.
         initDriveAuth();
-        initDriveSync();
+        if (FEATURES.documents) initDriveSync();
         initDriveBackup();
       })
       .catch((error: unknown) => {

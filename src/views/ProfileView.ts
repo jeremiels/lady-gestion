@@ -3,6 +3,7 @@ import { customElement, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { LightElement } from "../commons/base-element.ts";
 import { appHref } from "../commons/base-path.ts";
+import { FEATURES } from "../commons/features.ts";
 import { goBack } from "../commons/navigation.ts";
 import { CUSTOMIZE_ROOT } from "../commons/sections.ts";
 import { BackupActions } from "../commons/backup-actions.ts";
@@ -85,8 +86,8 @@ export class ProfileView extends LightElement {
         </header>
 
         ${this.#renderIdentity()} ${this.#renderPersonalInfo()}
-        ${this.#renderPreferences()} ${this.#renderDrive()}
-        ${this.#renderAccount()} ${this.#renderBackup()}
+        ${FEATURES.reminders ? this.#renderPreferences() : nothing}
+        ${this.#renderDrive()} ${this.#renderAccount()} ${this.#renderBackup()}
       </section>
     `;
   }
@@ -171,18 +172,29 @@ export class ProfileView extends LightElement {
               ? html`
                   <ul class="meta-list">
                     ${this.#renderMetaItem("Compte", account.email)}
-                    ${this.#renderMetaItem("Dossier", folder?.name ?? "Aucun")}
+                    ${
+                      FEATURES.documents
+                        ? this.#renderMetaItem(
+                            "Dossier",
+                            folder?.name ?? "Aucun",
+                          )
+                        : nothing
+                    }
                   </ul>
                   <div class="profile-view__actions">
-                    <button
-                      class="profile-view__button pressable"
-                      type="button"
-                      @click=${() => {
-                        this.folderSheetOpen = true;
-                      }}
-                    >
-                      ${folder ? "Changer de dossier" : "Choisir le dossier"}
-                    </button>
+                    ${
+                      FEATURES.documents
+                        ? html`<button
+                            class="profile-view__button pressable"
+                            type="button"
+                            @click=${() => {
+                              this.folderSheetOpen = true;
+                            }}
+                          >
+                            ${folder ? "Changer de dossier" : "Choisir le dossier"}
+                          </button>`
+                        : nothing
+                    }
                     <button
                       class="profile-view__button profile-view__button--ghost pressable"
                       type="button"
@@ -194,7 +206,11 @@ export class ProfileView extends LightElement {
                 `
               : html`
                   <p class="profile-view__note">
-                    Vos documents sont rangés dans votre Google Drive.
+                    ${
+                      FEATURES.documents
+                        ? "Vos documents sont rangés dans votre Google Drive."
+                        : "Vos données sont sauvegardées chaque jour dans votre Google Drive."
+                    }
                   </p>
                   <div class="profile-view__actions">
                     <a
@@ -211,11 +227,15 @@ export class ProfileView extends LightElement {
           }
         </div>
       </section>
-      <drive-folder-sheet
-        .open=${this.folderSheetOpen}
-        @drive-folder-chosen=${this.#closeFolderSheet}
-        @sheet-close=${this.#closeFolderSheet}
-      ></drive-folder-sheet>
+      ${
+        FEATURES.documents
+          ? html`<drive-folder-sheet
+              .open=${this.folderSheetOpen}
+              @drive-folder-chosen=${this.#closeFolderSheet}
+              @sheet-close=${this.#closeFolderSheet}
+            ></drive-folder-sheet>`
+          : nothing
+      }
     `;
   }
 
@@ -283,10 +303,14 @@ export class ProfileView extends LightElement {
               Restaurer un fichier
             </button>
           </div>
-          <p class="profile-view__note">
-            Les fichiers (ordonnances, factures scannées) ne sont pas encore
-            inclus dans l’export — seules leurs fiches le sont.
-          </p>
+          ${
+            FEATURES.documents
+              ? html`<p class="profile-view__note">
+                  Les fichiers (ordonnances, factures scannées) ne sont pas
+                  encore inclus dans l’export — seules leurs fiches le sont.
+                </p>`
+              : nothing
+          }
           ${this.#backup.render({
             region: "profile-view__message-region",
             status: "profile-view__status",

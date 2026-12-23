@@ -11,7 +11,13 @@ lady-gestion's server, a Cloudflare Worker with two jobs:
   it holds the refresh token, encrypted, and hands the app one-hour access
   tokens. Files go between the phone and Drive directly, never through here.
 
-Free plan limits cover it by a wide margin: one cron a minute is 1,440
+Push reminders are **switched off**, along with the app's
+(`src/commons/features.ts`): `PUT /reminders` answers 404 and the cron, hourly,
+only cleans up the Drive sign-ins. To switch them on, set `PUSH_ENABLED` and the
+cron in `wrangler.toml` as its comments say, then deploy. Keep the VAPID secret
+meanwhile.
+
+Free plan limits cover it by a wide margin: with reminders on, one cron a minute is 1,440
 invocations a day against 100,000, and one D1 row per device.
 
 ## One-time setup
@@ -56,7 +62,7 @@ to it, and the phone only resubscribes the next time the app is opened.
 
 |                     |                                                               |
 | ------------------- | ------------------------------------------------------------- |
-| `npm test`          | Encryption (RFC 8291 vector), request parsing, Drive crypto   |
+| `npm test`          | Encryption (RFC 8291 vector), requests, on/off switch, Drive  |
 | `npm run typecheck` | `tsc` against the Workers types                               |
 | `npm run dev`       | Local Worker; `curl localhost:8787/__scheduled` runs the cron |
 | `npm run deploy`    | Migrations, then deploy                                       |

@@ -1,6 +1,7 @@
 import { html } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppSwitch } from "../components/app-switch/app-switch.ts";
+import { FEATURES } from "../commons/features.ts";
 import { db } from "../data/db.ts";
 import { metaRepo } from "../data/index.ts";
 import { HORSE_ID, makeHorse, resetDb } from "../data/__tests__/factories.ts";
@@ -40,6 +41,11 @@ const setLastBackup = (at: Date) =>
 const backupAge = (el: ProfileView) =>
   el.querySelector(".profile-view__hint")!.textContent;
 
+afterEach(() => {
+  FEATURES.documents = false;
+  FEATURES.reminders = false;
+});
+
 beforeEach(async () => {
   await resetDb();
   await db.horses.add(makeHorse());
@@ -78,6 +84,7 @@ describe("profile-view", () => {
   });
 
   it("reflects and persists the notifications preference", async () => {
+    FEATURES.reminders = true;
     await metaRepo.setNotificationsEnabled(false);
 
     const el = await mount();
@@ -229,6 +236,7 @@ describe("profile-view", () => {
 
 describe("profile-view — the notifications switch", () => {
   it("says so when the preference does not save, and switches back", async () => {
+    FEATURES.reminders = true;
     const el = await mount();
     const toggle = () => el.querySelector<AppSwitch>("app-switch")!;
     await waitFor(el, () => toggle()?.checked === true);
@@ -270,7 +278,32 @@ describe("profile-view — Google Drive", () => {
     expect(await metaRepo.get("driveClaim")).toBeDefined();
   });
 
+  it("keeps only the connection while documents are switched off", async () => {
+    await metaRepo.set("googleAccount", {
+      email: "lea@example.com",
+      sessionToken: "session-token",
+      scope: "openid https://www.googleapis.com/auth/drive",
+    });
+    await metaRepo.set("driveFolder", { id: "f1", name: "PONEY" });
+
+    const el = await mount();
+    await waitFor(el, () =>
+      driveSection(el).textContent!.includes("lea@example.com"),
+    );
+    await settled(el);
+
+    expect(
+      [...driveSection(el).querySelectorAll("button")].map((button) =>
+        button.textContent!.trim(),
+      ),
+    ).toEqual(["Déconnecter Google Drive"]);
+    expect(driveSection(el).textContent).not.toContain("Dossier");
+    expect(el.querySelector("drive-folder-sheet")).toBeNull();
+    expect(el.textContent).not.toContain("Notifications");
+  });
+
   it("shows who is connected and the folder, and signs out", async () => {
+    FEATURES.documents = true;
     const fetchMock = vi
       .fn()
       .mockResolvedValue(new Response(null, { status: 204 }));

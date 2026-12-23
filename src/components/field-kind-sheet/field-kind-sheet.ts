@@ -1,6 +1,7 @@
 import { css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { BaseElement } from "../../commons/base-element.ts";
+import { FEATURES } from "../../commons/features.ts";
 import {
   FIELD_KINDS,
   FIELD_KIND_KEYS,
@@ -102,7 +103,9 @@ export class FieldKindSheet extends BaseElement {
     return html`
       <ul class="kinds">
         ${FIELD_KIND_KEYS.filter(
-          (kind) => FIELD_KINDS[kind].unique === unique,
+          (kind) =>
+            FIELD_KINDS[kind].unique === unique &&
+            (kind !== "reminder" || FEATURES.reminders),
         ).map(
           (kind) => html`
             <li>
